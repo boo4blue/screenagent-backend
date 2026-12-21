@@ -1,6 +1,132 @@
 --- a/smali/com/freebuff/screenagent/OverlayService.smali
 +++ b/smali/com/freebuff/screenagent/OverlayService.smali
-@@ -8425,6 +8425,8 @@
+@@ -64,6 +64,8 @@
+ 
+ .field private volatile destroyed:Z
+ 
++.field private wakeLock:Landroid/os/PowerManager$WakeLock;
++
+ .field private fab:Lcom/freebuff/screenagent/FloatingButtonView;
+ 
+ .field private fabAttached:Z
+@@ -3989,9 +3991,9 @@
+     if-eqz v0, :cond_2
+ 
+     .line 627
+-    iget-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
++    const/4 v0, 0x0
+ 
+-    invoke-virtual {v0}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    invoke-direct {p0, v0, v0}, Lcom/freebuff/screenagent/OverlayService;->openChatInternal(ZZ)V
+ 
+     .line 628
+     return-void
+@@ -4672,6 +4674,68 @@
+     return-void
+ .end method
+ 
++.method private updateWakeLock(Z)V
++    .locals 4
++
++    if-nez p1, :release
++
++    iget-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
++
++    if-nez v0, :create
++
++    :check
++    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->isHeld()Z
++
++    move-result v1
++
++    if-nez v1, :done
++
++    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->acquire()V
++
++    return-void
++
++    :create
++    const-string v1, "power"
++
++    invoke-virtual {p0, v1}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
++
++    move-result-object v1
++
++    check-cast v1, Landroid/os/PowerManager;
++
++    if-nez v1, :done
++
++    const/16 v2, 0xa
++
++    const-string v3, "ScreenAgent:capture"
++
++    invoke-virtual {v1, v2, v3}, Landroid/os/PowerManager;->newWakeLock(ILjava/lang/String;)Landroid/os/PowerManager$WakeLock;
++
++    move-result-object v0
++
++    iput-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
++
++    if-nez v0, :check
++
++    return-void
++
++    :release
++    iget-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
++
++    if-eqz v0, :done
++
++    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->isHeld()Z
++
++    move-result v1
++
++    if-eqz v1, :done
++
++    invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->release()V
++
++    :done
++    return-void
++.end method
++
+ .method private refreshForeground()V
+     .locals 4
+ 
+@@ -4726,6 +4790,10 @@
+     move v1, v2
+ 
+     :goto_1
++    or-int v3, v0, v1
++
++    invoke-direct {p0, v3}, Lcom/freebuff/screenagent/OverlayService;->updateWakeLock(Z)V
++
+     invoke-direct {p0, v0, v1}, Lcom/freebuff/screenagent/OverlayService;->ensureForeground(ZZ)V
+ 
+     .line 462
+@@ -7747,7 +7815,7 @@
+     invoke-direct {p0}, Lcom/freebuff/screenagent/OverlayService;->refreshForeground()V
+ 
+     .line 1141
+-    const-string p1, "Screen capture stopped."
++    const-string p1, "Screen capture stopped. Allow screen capture again to keep it on."
+ 
+     invoke-static {p0, p1}, Lcom/freebuff/screenagent/Ui;->toast(Landroid/content/Context;Ljava/lang/String;)V
+ 
+@@ -7766,10 +7834,14 @@
+ 
+     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+ 
+-    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    const-string v0, "Screen capture stopped. Allow screen capture again, then send the task again."
++
++    invoke-virtual {p1, v0}, Lcom/freebuff/screenagent/AgentRunner;->stopWithError(Ljava/lang/String;)V
+ 
+     .line 1143
+     :cond_1
++    invoke-direct {p0}, Lcom/freebuff/screenagent/OverlayService;->launchCaptureRequest()V
++
+     return-void
+ 
+     .line 1136
+@@ -8425,6 +8497,8 @@
  
      move-result-object p1
  
@@ -9,7 +135,7 @@
      const-string v1, "/"
  
      invoke-virtual {p1, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-@@ -8435,6 +8437,7 @@
+@@ -8435,6 +8509,7 @@
  
      move-result-object p1
  
@@ -17,7 +143,16 @@
      invoke-virtual {p1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
  
      move-result-object p1
-@@ -9027,6 +9030,18 @@
+@@ -8723,6 +8798,8 @@
+     .line 296
+     sput-boolean v1, Lcom/freebuff/screenagent/OverlayService;->captureActiveStatic:Z
+ 
++    invoke-direct {p0, v1}, Lcom/freebuff/screenagent/OverlayService;->updateWakeLock(Z)V
++
+     .line 297
+     iget-object v2, p0, Lcom/freebuff/screenagent/OverlayService;->mainHandler:Landroid/os/Handler;
+ 
+@@ -9027,6 +9104,18 @@
  
  .method public requestConfirmation(Lorg/json/JSONObject;Ljava/util/List;)Lcom/freebuff/screenagent/ConfirmCard$Decision;
      .locals 4

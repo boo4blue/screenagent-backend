@@ -9,7 +9,61 @@
  
  .field private static final TAG:Ljava/lang/String; = "ScreenAgentRunner"
  
-@@ -1618,38 +1618,11 @@
+@@ -43,6 +43,8 @@
+ 
+ .field private final service:Lcom/freebuff/screenagent/OverlayService;
+ 
++.field private volatile stopReason:Ljava/lang/String;
++
+ .field private volatile stopRequested:Z
+ 
+ .field private volatile taskId:Ljava/lang/String;
+@@ -564,7 +566,7 @@
+ 
+     if-nez v4, :cond_0
+ 
+-    const-string v0, "The accessibility service is not connected."
++    const-string v0, "The accessibility service is not connected. Turn on Screen Agent in Android accessibility settings, then try again."
+ 
+     invoke-static {v0, v5}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -869,7 +871,7 @@
+ 
+     .line 555
+     :cond_2
+-    const-string v4, "The pinch gesture was cancelled or blocked by the system."
++    const-string v4, "The pinch gesture was cancelled or blocked by the system. The app may not support this gesture here."
+ 
+     invoke-static {v4, v0}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -1063,7 +1065,7 @@
+ 
+     .line 544
+     :cond_4
+-    const-string v4, "The scroll gesture was cancelled or blocked by the system."
++    const-string v4, "The scroll gesture was cancelled or blocked by the system. The screen may not be scrollable here or an app change interrupted it."
+ 
+     invoke-static {v4, v0}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -1204,7 +1206,7 @@
+ 
+     .line 525
+     :cond_5
+-    const-string v4, "The swipe gesture was cancelled or blocked by the system."
++    const-string v4, "The swipe gesture was cancelled or blocked by the system. The app may have interrupted it or the gesture was blocked."
+ 
+     invoke-static {v4, v0}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -1362,7 +1364,7 @@
+ 
+     .line 513
+     :cond_6
+-    const-string v4, "The drag gesture was cancelled or blocked by the system."
++    const-string v4, "The drag gesture was cancelled or blocked by the system. The app may not support dragging this item or the gesture was interrupted."
+ 
+     invoke-static {v4, v0}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -1618,38 +1620,11 @@
      if-eqz v5, :cond_c
  
      .line 469
@@ -33,14 +87,14 @@
 -    move-result-object v5
 -
 -    invoke-static {v0}, Lcom/freebuff/screenagent/AgentRunner;->atLabel(Lcom/freebuff/screenagent/AgentRunner$Target;)Ljava/lang/String;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v5, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 +    invoke-direct {v1, v2, v4, v0}, Lcom/freebuff/screenagent/AgentRunner;->tapAction(Lorg/json/JSONObject;Lcom/freebuff/screenagent/AgentAccessibilityService;Lcom/freebuff/screenagent/AgentRunner$Target;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
  
      move-result-object v0
  
--    invoke-virtual {v5, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
--
--    move-result-object v0
--
 -    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 -
 -    move-result-object v0
@@ -50,7 +104,66 @@
  
      .line 471
      :cond_c
-@@ -2057,6 +2030,205 @@
+@@ -1777,7 +1752,7 @@
+ 
+     .line 480
+     :cond_e
+-    const-string v4, "The gesture was cancelled or blocked by the system."
++    const-string v4, "The gesture was cancelled or blocked by the system. The app may have interrupted it or the target stopped responding."
+ 
+     invoke-static {v4, v0}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
+ 
+@@ -1954,29 +1929,40 @@
+ 
+     invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+ 
+-    const-string v5, "The action could not be executed: "
++    const-string v5, "The action could not be executed ("
+ 
+     invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v4
+ 
+-    invoke-virtual {v0}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
++    invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+ 
+     move-result-object v5
+ 
+-    if-nez v5, :cond_11
++    invoke-virtual {v5}, Ljava/lang/Class;->getSimpleName()Ljava/lang/String;
+ 
+-    const-string v0, "unknown error"
++    move-result-object v5
+ 
+-    goto :goto_a
++    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v4
++
++    const-string v5, "): "
++
++    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v4
+ 
+-    :cond_11
+     invoke-virtual {v0}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
+ 
+-    move-result-object v0
++    move-result-object v5
+ 
+-    :goto_a
+-    invoke-virtual {v4, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++    if-nez v5, :exc_has_message
++
++    const-string v5, "no error message"
++
++    :exc_has_message
++    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v0
+ 
+@@ -2057,6 +2043,293 @@
      .end packed-switch
  .end method
  
@@ -135,9 +248,97 @@
 +
 +    if-eqz v3, :tap_ok
 +
-+    const-string v1, "The gesture was cancelled or blocked by the system."
++    new-instance v3, Ljava/lang/StringBuilder;
 +
-+    const-string v3, "Attempted repeated tap."
++    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
++
++    const-string v4, "Tap "
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    add-int/lit8 v4, v1, 0x1
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    const-string v4, " of "
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-virtual {v3, v0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    const-string v4, " at ("
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-static {v8}, Ljava/lang/Math;->round(F)I
++
++    move-result v4
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    const-string v4, ", "
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-static {v9}, Ljava/lang/Math;->round(F)I
++
++    move-result v4
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    const-string v4, ") was cancelled or blocked by the system."
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v1
++
++    new-instance v3, Ljava/lang/StringBuilder;
++
++    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
++
++    const-string v4, "Tap failed at "
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-static {v6}, Lcom/freebuff/screenagent/AgentRunner;->atLabel(Lcom/freebuff/screenagent/AgentRunner$Target;)Ljava/lang/String;
++
++    move-result-object v4
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    const-string v4, "."
++
++    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v3
++
++    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v3
 +
 +    invoke-static {v1, v3}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
 +
@@ -256,7 +457,119 @@
  .method private finishDone(ILjava/lang/String;)V
      .locals 10
  
-@@ -2899,7 +3071,7 @@
+@@ -2077,6 +2350,7 @@
+ 
+     .line 618
+     :cond_0
++    iput-object v2, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
+     if-nez p2, :cond_1
+ 
+     const-string p2, "Finished."
+@@ -2127,7 +2401,7 @@
+ 
+     const-string v8, "ok"
+ 
+-    const-string v9, ""
++    const-string v9, "Task completed."
+ 
+     move v5, p1
+ 
+@@ -2217,6 +2491,7 @@
+ 
+     .line 635
+     :cond_0
++    iput-object v1, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
+     if-nez p1, :cond_1
+ 
+     const-string p1, "The task stopped."
+@@ -2237,19 +2512,17 @@
+     iget-object v4, p0, Lcom/freebuff/screenagent/AgentRunner;->taskId:Ljava/lang/String;
+ 
+     .line 638
+-    if-eqz v4, :cond_2
+-
+     iget-object v3, p0, Lcom/freebuff/screenagent/AgentRunner;->service:Lcom/freebuff/screenagent/OverlayService;
+ 
+     const-string v8, "error"
+ 
+-    const-string v9, ""
++    move-object v9, p1
+ 
+     const/4 v5, 0x0
+ 
+     const-string v6, "error"
+ 
+-    move-object v7, p1
++    const-string v7, "Task stopped with an error."
+ 
+     invoke-static/range {v3 .. v9}, Lcom/freebuff/screenagent/LocalLog;->add(Landroid/content/Context;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+ 
+@@ -2307,6 +2580,16 @@
+ .method private finishStopped()V
+     .locals 10
+ 
++    .line 647
++    iget-object v0, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
++
++    if-eqz v0, :fs_has_reason
++
++    invoke-direct {p0, v0}, Lcom/freebuff/screenagent/AgentRunner;->finishError(Ljava/lang/String;)V
++
++    return-void
++
++    :fs_has_reason
+     .line 648
+     iget-object v0, p0, Lcom/freebuff/screenagent/AgentRunner;->finalizing:Ljava/util/concurrent/atomic/AtomicBoolean;
+ 
+@@ -2324,6 +2607,7 @@
+ 
+     .line 649
+     :cond_0
++    iput-object v2, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
+     iget-boolean v0, p0, Lcom/freebuff/screenagent/AgentRunner;->stopRequested:Z
+ 
+     .line 650
+@@ -2636,6 +2920,8 @@
+ 
+     move-result-object p1
+ 
++    move-object v2, p1
++
+     .line 414
+     invoke-virtual {p2, p1}, Lcom/freebuff/screenagent/AgentAccessibilityService;->findTarget(Ljava/lang/String;)Lcom/freebuff/screenagent/AgentAccessibilityService$TargetResult;
+ 
+@@ -2722,7 +3008,29 @@
+     .line 417
+     if-nez p1, :cond_3
+ 
+-    const-string p1, "Could not find the target."
++    new-instance p1, Ljava/lang/StringBuilder;
++
++    invoke-direct {p1}, Ljava/lang/StringBuilder;-><init>()V
++
++    const-string v3, "Could not find target \""
++
++    invoke-virtual {p1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object p1
++
++    invoke-virtual {p1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object p1
++
++    const-string v3, "\" on the screen. Check the text or use see to look again."
++
++    invoke-virtual {p1, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object p1
++
++    invoke-virtual {p1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object p1
+ 
+     goto :goto_2
+ 
+@@ -2899,7 +3207,7 @@
      add-int/2addr v8, v6
  
      .line 197
@@ -265,7 +578,7 @@
  
      if-le v8, v9, :cond_1
  
-@@ -3028,8 +3200,6 @@
+@@ -3028,8 +3336,6 @@
      move-result v9
  
      .line 226
@@ -274,7 +587,121 @@
      iput v9, v1, Lcom/freebuff/screenagent/AgentRunner;->maxSteps:I
  
      .line 227
-@@ -4737,7 +4907,7 @@
+@@ -3953,10 +4259,35 @@
+ 
+     .line 215
+     :cond_27
++    new-instance v2, Ljava/lang/StringBuilder;
++
++    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
++
++    const-string v3, "Server request failed: "
++
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
+     invoke-virtual {v0}, Lcom/freebuff/screenagent/AgentApiClient$ApiException;->getMessage()Ljava/lang/String;
+ 
+     move-result-object v0
+ 
++    if-nez v0, :api_has_message
++
++    const-string v3, "no message from the server"
++
++    move-object v0, v3
++
++    :api_has_message
++    invoke-virtual {v2, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v0
++
++    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v0
++
+     invoke-direct {v1, v0}, Lcom/freebuff/screenagent/AgentRunner;->finishError(Ljava/lang/String;)V
+ 
+     .line 216
+@@ -3976,6 +4307,8 @@
+     :catchall_1
+     move-exception v0
+ 
++    move-object v4, v0
++
+     .line 354
+     const-string v2, "ScreenAgentRunner"
+ 
+@@ -3994,7 +4327,56 @@
+ 
+     .line 356
+     :cond_29
+-    const-string v0, "Something went wrong. Check the server log and try again."
++    new-instance v2, Ljava/lang/StringBuilder;
++
++    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
++
++    const-string v3, "Something went wrong ("
++
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
++    invoke-virtual {v4}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
++
++    move-result-object v3
++
++    invoke-virtual {v3}, Ljava/lang/Class;->getSimpleName()Ljava/lang/String;
++
++    move-result-object v3
++
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
++    const-string v3, "): "
++
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
++    invoke-virtual {v4}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
++
++    move-result-object v3
++
++    if-nez v3, :fatal_has_message
++
++    const-string v3, "no error message"
++
++    :fatal_has_message
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
++    const-string v3, ". Check the server log and try again."
++
++    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
++
++    move-result-object v2
++
++    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
++
++    move-result-object v0
+ 
+     invoke-direct {v1, v0}, Lcom/freebuff/screenagent/AgentRunner;->finishError(Ljava/lang/String;)V
+ 
+@@ -4726,6 +5108,10 @@
+     .line 96
+     iput-boolean v1, p0, Lcom/freebuff/screenagent/AgentRunner;->stopRequested:Z
+ 
++    const/4 v3, 0x0
++
++    iput-object v3, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
++
+     .line 97
+     iget-object v3, p0, Lcom/freebuff/screenagent/AgentRunner;->finalizing:Ljava/util/concurrent/atomic/AtomicBoolean;
+ 
+@@ -4737,7 +5123,7 @@
      iput-object v1, p0, Lcom/freebuff/screenagent/AgentRunner;->taskId:Ljava/lang/String;
  
      .line 99
@@ -283,3 +710,59 @@
  
      iput v1, p0, Lcom/freebuff/screenagent/AgentRunner;->maxSteps:I
  
+@@ -4770,9 +5156,43 @@
+     throw p1
+ .end method
+ 
+-.method public stop()V
++.method public stopWithError(Ljava/lang/String;)V
+     .locals 1
+ 
++    if-nez p1, :swe_has_message
++
++    const-string p1, "The task stopped."
++
++    :swe_has_message
++    iget-boolean v0, p0, Lcom/freebuff/screenagent/AgentRunner;->active:Z
++
++    if-nez v0, :swe_done
++
++    iput-object p1, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
++
++    const/4 v0, 0x1
++
++    iput-boolean v0, p0, Lcom/freebuff/screenagent/AgentRunner;->stopRequested:Z
++
++    iget-object v0, p0, Lcom/freebuff/screenagent/AgentRunner;->api:Lcom/freebuff/screenagent/AgentApiClient;
++
++    invoke-virtual {v0}, Lcom/freebuff/screenagent/AgentApiClient;->cancelActive()V
++
++    iget-object v0, p0, Lcom/freebuff/screenagent/AgentRunner;->service:Lcom/freebuff/screenagent/OverlayService;
++
++    invoke-virtual {v0}, Lcom/freebuff/screenagent/OverlayService;->cancelPendingConfirmation()V
++
++    iget-object v0, p0, Lcom/freebuff/screenagent/AgentRunner;->service:Lcom/freebuff/screenagent/OverlayService;
++
++    invoke-virtual {v0}, Lcom/freebuff/screenagent/OverlayService;->onStopRequestedUI()V
++
++    :swe_done
++    return-void
++.end method
++
++.method public stop()V
++    .locals 2
++
+     .line 108
+     iget-boolean v0, p0, Lcom/freebuff/screenagent/AgentRunner;->active:Z
+ 
+@@ -4782,6 +5202,10 @@
+ 
+     .line 109
+     :cond_0
++    const/4 v1, 0x0
++
++    iput-object v1, p0, Lcom/freebuff/screenagent/AgentRunner;->stopReason:Ljava/lang/String;
++
+     const/4 v0, 0x1
+ 
+     iput-boolean v0, p0, Lcom/freebuff/screenagent/AgentRunner;->stopRequested:Z

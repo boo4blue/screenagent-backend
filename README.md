@@ -136,8 +136,8 @@ Put all files in `~/screenagent/` on the phone (same folder as your current
 | `test_server.py` | 54 self-tests with a fake OpenRouter (no credits used) |
 | `sample_screen.jpg` | Sample screenshot used only by the tests |
 | `README.md` | This guide |
-| `ScreenAgent-fixed.apk` | Rebuilt APK: server URL pre-filled, auto-approve switch, no client step limit (see section 12) |
-| `apk_patch/` | Exact smali diffs and the new `AutoApproveListener` class used for the rebuilt APK |
+| `ScreenAgent-fixed.apk` | Rebuilt APK: server URL pre-filled, auto-approve switch, no client step limit, log Copy button, action checks, stable screen capture (see section 12) |
+| `apk_patch/` | Exact smali diffs, manifest diff and the new listener classes used for the rebuilt APK |
 
 ---
 
@@ -480,25 +480,57 @@ same app with these changes:
    during long pauses), and reports e.g. `Tapped "Like" 50 times (every
    200 ms)`. `Actions.describe()` shows `Tap "Like" x50` on the HUD and the
    confirmation card. `doubleTap` and `longPress` do not accept these fields.
+7. **Copy log button**: the log view header has a **Copy** button next to
+   **Clear**. It copies the full visible local action log to the Android
+   clipboard as plain text named `Screen Agent log` and shows the toast
+   `Log copied`. New listener class `CopyLogClickListener` and new method
+   `ChatPanel.copyLog()`.
+8. **Action checks and detailed errors**: every log entry now shows a check
+   line: `Check OK`, `Check FAILED` or `Check DENIED`. Log text limits are
+   larger (summary 600, result 1000 characters). Errors now include details:
+   missing target name and hint, tap number / total / coordinates on a blocked
+   tap, exception class and message, server request failure reason, and
+   gesture-specific hints. Task errors are logged even before a `taskId`
+   exists (`Task stopped with an error.` plus the detailed reason).
+9. **Screen capture stays on**: resizing capture after rotation or a screen
+   size change now calls `VirtualDisplay.resize()` and `setSurface()` instead
+   of a second `MediaProjection.createVirtualDisplay()`. Android 14+ rejects
+   that second call, which broke capture after a size change. A screen wake
+   lock (`ScreenAgent:capture`, `SCREEN_BRIGHT_WAKE_LOCK`) keeps the screen on
+   while capture is ready or a task is active. This adds one normal permission,
+   `android.permission.WAKE_LOCK`.
+10. **No false "Stopped by user"**: when Android stops screen capture, the task
+    now ends with the detailed error `Screen capture stopped. Allow screen
+    capture again, then send the task again.` instead of `Stopped by user.`,
+    and Screen Agent opens the capture consent screen again automatically.
+    Tapping the floating button while a task runs now opens the chat panel
+    instead of stopping the task. The chat Stop button, HUD Stop button, menu
+    Stop button and notification Stop action still stop a task.
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
-`Actions.smali.patch`, `AgentRunner.smali.patch`, `OverlayService.smali.patch`,
-`ChatPanel.smali.patch`, `MainActivity.smali.patch`.
+`CopyLogClickListener.smali` (new class), `Actions.smali.patch`,
+`AgentRunner.smali.patch`, `OverlayService.smali.patch`,
+`ChatPanel.smali.patch`, `LocalLog.smali.patch`, `MainActivity.smali.patch`,
+`ScreenCaptureManager.smali.patch`, `AndroidManifest.xml.patch` (WAKE_LOCK).
 
 Same package `com.freebuff.screenagent`, versionCode 1, versionName 1.0,
-permissions, activities, services, accessibility config and resources.
-Class list: 150 classes (149 original + `AutoApproveListener`); one new private
-method `AgentRunner.tapAction()` plus new branches in `Actions`.
+activities, services, accessibility config and resources. Permissions are the
+same as the original plus one normal permission, `android.permission.WAKE_LOCK`.
+Class list: 151 classes (149 original + `AutoApproveListener` +
+`CopyLogClickListener`); new methods include `AgentRunner.tapAction()`,
+`AgentRunner.stopWithError()`, `OverlayService.updateWakeLock()`,
+`ChatPanel.copyLog()` plus new branches in `Actions`, `LocalLog` and
+`ScreenCaptureManager`.
 
 ### Build and verification
 
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
 * Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
-* Checks run on the rebuilt file: signature + zipalign verified; `AndroidManifest.xml` and `resources.arsc` binary identical to the earlier fixed build; permission set identical; new dex classes, methods and strings present (`AutoApproveListener`, `Settings.autoApprove`, `Settings.setAutoApprove`, `AgentRunner.tapAction`, `intervalMs`, `Tapped ... times (every ... ms)`).
-* Not verified: installing and using the new switch or the repeated tap loop on a real Android device.
-* File: `ScreenAgent-fixed.apk`, 98,945 bytes, SHA-256 `7dfc5b26162ceac35545b2f3502b7aeffd0b14546c349ee5570bf6b1924d41f3`.
+* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`).
+* Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `96101a086a1e20bde13261f5f2dc8c5a5eada0cf9dd0d4308721af6bafefdf7c`.
 
 ### Install on the phone
 
