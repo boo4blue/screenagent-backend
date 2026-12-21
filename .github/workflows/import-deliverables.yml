@@ -1,0 +1,35 @@
+name: Import deliverables
+on:
+  push:
+    paths:
+      - '.github/workflows/import-deliverables.yml'
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/deliverables.zip https://screenagent-downloads-d396hd-preview.freebuff.site/screenagent-backend.zip
+          echo "c6391483d8d9f5408602ab71abce76698b030604c35944f0d608d707e1080893  /tmp/deliverables.zip" | sha256sum -c -
+      - name: Unpack into repo root
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/deliverables.zip') as z:
+              z.extractall('.')
+          PY
+          cp /tmp/deliverables.zip ./screenagent-backend.zip
+          git rm -q --ignore-unmatch ./screenagent-backend-v1.0.0.zip
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Update backend, README and fixed APK (unlimited steps, time limit, auto-approve)"
+          git push
