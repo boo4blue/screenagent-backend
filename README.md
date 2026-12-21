@@ -551,6 +551,13 @@ same app with these changes:
     `stopRequested` is false. A tap on the card can no longer end the task;
     only a real Stop button (which sets `stopRequested` and `stopSource`) ends
     it.
+18. **Detailed logs with user text, screen text and error hints**: each new
+    task adds a `user` log entry with the text sent by the user. Every screen
+    observation adds a `screen` log entry with the observation note and the
+    visible screen text (`visibleText`) the agent reads. Stop logs show the stop
+    source; if no Stop button set the flag the line says so and points to check
+    capture or the confirmation card. Tap errors say they failed after 3
+    attempts.
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
@@ -577,7 +584,7 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
 * Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). In `AgentRunner.tapAction()`, cancelled taps are retried 3 times with 150 ms gaps (no automatic stop), the stop branches call `finishStopped`, and `runTask()` has an early stop check right after `executeAction()`.
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `d320915029ffa574f30f3940f558f7e67ee7598f744d645aa88f935a94bbae2a`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `5e7a3b6c3d21c0d09919ae325d264515973c6dabda12cd0e4b2208cf5a178a5e`.
 
 ### Install on the phone
 
