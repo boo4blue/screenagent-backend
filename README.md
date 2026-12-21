@@ -545,13 +545,19 @@ same app with these changes:
     `chat Stop button`, `menu Stop button`, `notification Stop button`,
     `Stop button`, `service shutdown`). Log summary and result limits are now
     2000 and 4000 characters.
+17. **Confirmation card no longer stops the task**: the card's third button is
+    now `Dismiss` and sends `DENY` (the action is denied and the task
+    continues). `AgentRunner` also turns `Decision.STOP` into `DENY` when
+    `stopRequested` is false. A tap on the card can no longer end the task;
+    only a real Stop button (which sets `stopRequested` and `stopSource`) ends
+    it.
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
 `CopyLogClickListener.smali` (new class), `Actions.smali.patch`,
 `AgentRunner.smali.patch`, `OverlayService.smali.patch`,
 `ChatPanel.smali.patch`, `LocalLog.smali.patch`, `MainActivity.smali.patch`,
-`OverlayService$1.smali.patch`,
+`OverlayService$1.smali.patch`, `ConfirmCard.smali.patch`,
 (url default, Auto-approve switch, accessibility badge fallback),
 `ScreenCaptureManager.smali.patch`, `AndroidManifest.xml.patch` (WAKE_LOCK).
 
@@ -571,7 +577,7 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
 * Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). In `AgentRunner.tapAction()`, cancelled taps are retried 3 times with 150 ms gaps (no automatic stop), the stop branches call `finishStopped`, and `runTask()` has an early stop check right after `executeAction()`.
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `eef55787ccd3dcf4d57194df41f69c292e82e3e2d3e19de2fc4f7bb7cde66b03`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `d320915029ffa574f30f3940f558f7e67ee7598f744d645aa88f935a94bbae2a`.
 
 ### Install on the phone
 

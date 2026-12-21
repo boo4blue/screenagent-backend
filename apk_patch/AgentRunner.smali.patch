@@ -650,6 +650,15 @@
      iput v9, v1, Lcom/freebuff/screenagent/AgentRunner;->maxSteps:I
  
      .line 227
+@@ -3427,7 +3787,7 @@
+ 
+     if-ne v0, v2, :cond_12
+ 
+-    goto/16 :goto_6
++    sget-object v0, Lcom/freebuff/screenagent/ConfirmCard$Decision;->DENY:Lcom/freebuff/screenagent/ConfirmCard$Decision;
+ 
+     .line 285
+     :cond_12
 @@ -3645,6 +4005,30 @@
  
      move-result-object v10
