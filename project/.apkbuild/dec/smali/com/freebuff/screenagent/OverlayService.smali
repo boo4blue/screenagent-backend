@@ -4678,11 +4678,11 @@
     .locals 4
 
     :try_start_0
-    if-nez p1, :release
+    if-eqz p1, :release
 
     iget-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
 
-    if-eqz v0, :check
+    if-nez v0, :check
 
     const-string v1, "power"
 
@@ -4692,7 +4692,7 @@
 
     check-cast v1, Landroid/os/PowerManager;
 
-    if-nez v1, :done
+    if-eqz v1, :done
 
     const/16 v2, 0xa
 
@@ -4704,7 +4704,7 @@
 
     iput-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
 
-    if-nez v0, :done
+    if-eqz v0, :done
 
     :check
     invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->isHeld()Z
@@ -4720,7 +4720,7 @@
     :release
     iget-object v0, p0, Lcom/freebuff/screenagent/OverlayService;->wakeLock:Landroid/os/PowerManager$WakeLock;
 
-    if-nez v0, :done
+    if-eqz v0, :done
 
     invoke-virtual {v0}, Landroid/os/PowerManager$WakeLock;->isHeld()Z
 
@@ -6667,7 +6667,7 @@
 .method private logScreenText(Ljava/lang/String;Ljava/lang/String;)V
     .locals 7
 
-    if-eqz p1, :lst_has_note
+    if-nez p1, :lst_has_note
 
     const-string p1, "Visible screen text"
 

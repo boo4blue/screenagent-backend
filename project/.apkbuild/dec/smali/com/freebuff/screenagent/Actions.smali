@@ -3962,7 +3962,7 @@
     const/4 v0, -0x1
 
     :goto_2
-    const/16 v1, 0x1f4
+    const/16 v1, 0x1f40
 
     const/16 v4, 0x2710
 
@@ -4022,7 +4022,7 @@
 
     .line 232
     :cond_3
-    const-string v0, "summary must be 1 to 500 characters."
+    const-string v0, "summary must be 1 to 8000 characters."
 
     invoke-static {v0}, Lcom/freebuff/screenagent/Actions;->bad(Ljava/lang/String;)Ljava/lang/IllegalArgumentException;
 
@@ -4466,9 +4466,9 @@
 
     const-string v6, "intervalMs"
 
-    const-wide/high16 v2, 0x4049000000000000L    # 50.0
+    const-wide/high16 v2, 0x4024000000000000L    # 10.0
 
-    const-wide v4, 0x40c3880000000000L    # 10000.0
+    const-wide v4, 0x40ed4c0000000000L    # 60000.0
 
     move-object v0, p0
 

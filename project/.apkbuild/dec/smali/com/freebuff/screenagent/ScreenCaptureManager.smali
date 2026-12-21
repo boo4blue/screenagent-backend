@@ -1379,7 +1379,7 @@
 
     iget-object v2, p0, Lcom/freebuff/screenagent/ScreenCaptureManager;->virtualDisplay:Landroid/hardware/display/VirtualDisplay;
 
-    if-nez v2, :resize_done
+    if-eqz v2, :resize_done
 
     iget v3, p0, Lcom/freebuff/screenagent/ScreenCaptureManager;->width:I
 

@@ -1527,6 +1527,8 @@
 .method private addViewBeforeTyping(Landroid/view/View;)V
     .locals 2
 
+    invoke-static {p1}, Lcom/freebuff/screenagent/Extras;->decorateMessage(Landroid/view/View;)V
+
     .line 281
     iget-object v0, p0, Lcom/freebuff/screenagent/ChatPanel;->typingRow:Landroid/widget/LinearLayout;
 

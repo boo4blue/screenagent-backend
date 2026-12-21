@@ -1057,6 +1057,10 @@
 
     invoke-virtual {v14, v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
+    move-object/from16 v0, p0
+
+    invoke-static {v0, v14}, Lcom/freebuff/screenagent/Extras;->addSettings(Landroid/content/Context;Landroid/widget/LinearLayout;)V
+
     .line 214
     invoke-direct/range {p0 .. p0}, Lcom/freebuff/screenagent/MainActivity;->cardParams()Landroid/widget/LinearLayout$LayoutParams;
 
@@ -1385,7 +1389,7 @@
 
     move-result-object v0
 
-    if-nez v0, :acc_false
+    if-eqz v0, :acc_false
 
     const-string v2, "com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService"
 
@@ -1393,7 +1397,7 @@
 
     move-result v2
 
-    if-eqz v2, :acc_true
+    if-nez v2, :acc_true
 
     const-string v2, "com.freebuff.screenagent/.AgentAccessibilityService"
 
@@ -1401,7 +1405,7 @@
 
     move-result v2
 
-    if-eqz v2, :acc_true
+    if-nez v2, :acc_true
 
     :acc_false
     const/4 v1, 0x0
