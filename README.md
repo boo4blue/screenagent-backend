@@ -515,6 +515,12 @@ same app with these changes:
     Android's saved `enabled_accessibility_services` setting, so the Accessibility
     service badge shows On even before the service reconnects (for example right
     after the app restarts).
+12. **Interrupted tap loop now stops the task**: if a tap in a repeated tap
+    (`count` > 1) is cancelled or blocked (for example by a touch or an app
+    change), the task now stops with `Stopped: Tap N of M at (x, y) was cancelled
+    or blocked by the system.` instead of sending the failed tap back to the
+    model, which could start the tap loop again. Pressing Stop during the loop
+    still ends it between taps (in 80 ms chunks).
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
@@ -538,9 +544,9 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
 * Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
-* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`).
+* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). `AgentRunner.tapAction()` now calls `stopWithError` when a tap in a repeated-tap loop is cancelled.
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `727c9202df85e79e1fef6f35b35da38d442d1425b927ba7dc421b6b6891312df`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `7718cab2f119ad9d5d35d7d82c33438f046bb7ff86fa19178f85b101b229f6e4`.
 
 ### Install on the phone
 
