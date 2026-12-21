@@ -1,0 +1,20 @@
+--- a/smali/com/freebuff/screenagent/Settings.smali	2026-12-21 04:37:16.223012568 +0000
++++ b/smali/com/freebuff/screenagent/Settings.smali	2026-12-21 04:35:42.170692884 +0000
+@@ -12,7 +12,7 @@
+ 
+ 
+ # static fields
+-.field public static final DEFAULT_SERVER_URL:Ljava/lang/String; = ""
++.field public static final DEFAULT_SERVER_URL:Ljava/lang/String; = "http://127.0.0.1:8766"
+ 
+ .field private static final PREFS:Ljava/lang/String; = "screen_agent_settings"
+ 
+@@ -364,7 +364,7 @@
+ 
+     const-string v0, "server_url"
+ 
+-    const-string v1, ""
++    const-string v1, "http://127.0.0.1:8766"
+ 
+     invoke-interface {p0, v0, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+ 
