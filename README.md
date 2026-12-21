@@ -23,7 +23,7 @@ decompiled to Java). Results:
 | Permissions | `INTERNET`, `SYSTEM_ALERT_WINDOW`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `POST_NOTIFICATIONS`, `VIBRATE` |
 | Accessibility config | `canRetrieveWindowContent=true`, `canPerformGestures=true` |
 | Cleartext HTTP | Allowed (`usesCleartextTraffic=true`), so `http://127.0.0.1:8766` works |
-| Settings storage | SharedPreferences `screen_agent_settings`: `server_url` (default empty), `api_token` (optional), `allowed_apps` |
+| Settings storage | SharedPreferences `screen_agent_settings`: `server_url` (default empty in the original APK; `http://127.0.0.1:8766` in `ScreenAgent-fixed.apk`), `api_token` (optional), `allowed_apps`, `auto_approve` (rebuilt APK only, default false) |
 | HTTP client | `HttpURLConnection`; `Accept: application/json`; `Content-Type: application/json; charset=utf-8`; `Authorization: Bearer <api_token>` only when a token is set |
 | Timeouts | connect 8 s; read: `/health` 8 s, `/api/agent/step` **75 s**, `/api/agent/cancel` 5 s |
 | Streaming | **No.** Plain JSON request and plain JSON response only |
@@ -34,7 +34,7 @@ decompiled to Java). Results:
 | Method | Path | Request JSON | Response JSON the app needs |
 | --- | --- | --- | --- |
 | GET | `/health` | - | `{"ok": true, "provider": "openrouter", "providerReady": true}` (the app shows `Connected. Provider: <provider>` when `ok=true`) |
-| POST | `/api/agent/step` | see below | `{"taskId": "...", "step": 1, "maxSteps": 15, "action": {...}, "risk": {"required": false, "reasons": []}}` |
+| POST | `/api/agent/step` | see below | `{"taskId": "...", "step": 1, "maxSteps": 0, "action": {...}, "risk": {"required": false, "reasons": []}}` (`maxSteps` 0 = no limit) |
 | POST | `/api/agent/cancel` | `{"taskId": "..."}` | any JSON object (the app ignores it on success) |
 
 On HTTP status >= 400 the app shows `error` from a JSON body
@@ -100,15 +100,15 @@ and view id (case-insensitive, partial), or with the prefixes `text:`, `desc:`,
 * Overlay is hidden while an action runs and a fresh observation is captured after it.
 * Password fields: text never leaves the phone, screenshot areas are blacked out, typing is refused.
 * Secret patterns (API keys, JWTs, card numbers) are redacted before sending.
-* Confirmation dialog before risky actions (payments, deletions, account changes, form submit).
+* Confirmation dialog before risky actions (payments, deletions, account changes, form submit). In the rebuilt APK the **Auto-approve** switch skips this dialog.
 * `allowedApps` scope: the agent stops if another app is in front.
 * Stop button cancels the HTTP call and calls `/api/agent/cancel` with the `taskId`.
-* Hard client limit: 40 steps; the server also enforces `maxSteps` (default 15).
+* Original APK: hard client limit of 40 steps. Rebuilt APK: no client step limit; the task runs until the agent calls `done`, the user taps Stop, or the server time limit (if set) is reached. A `wait` action does not count as a step.
 * If the model returns an invalid action, the app stops the task with
   "The server sent an invalid action (...)". That is why the server validates
   and repairs every action before returning it.
 
-**The APK was not modified.** No rebuild is needed.
+The original APK is unchanged. The rebuilt APK in section 12 adds the URL default, the Auto-approve toggle and unlimited steps.
 
 ---
 
@@ -123,11 +123,11 @@ Put all files in `~/screenagent/` on the phone (same folder as your current
 | `requirements.txt` | Empty on purpose: standard library only |
 | `.env.example` | Configuration template. Copy to `.env` and edit |
 | `run.sh` | Start / stop / restart / status / logs helper |
-| `test_server.py` | 51 self-tests with a fake OpenRouter (no credits used) |
+| `test_server.py` | 54 self-tests with a fake OpenRouter (no credits used) |
 | `sample_screen.jpg` | Sample screenshot used only by the tests |
 | `README.md` | This guide |
-| `ScreenAgent-fixed.apk` | Rebuilt APK with the server URL pre-filled (see section 12) |
-| `apk_patch/Settings.smali.patch` | The exact two-line change made for the rebuilt APK |
+| `ScreenAgent-fixed.apk` | Rebuilt APK: server URL pre-filled, auto-approve switch, no client step limit (see section 12) |
+| `apk_patch/` | Exact smali diffs and the new `AutoApproveListener` class used for the rebuilt APK |
 
 ---
 
@@ -179,7 +179,8 @@ Screen Agent backend 1.0.0 - configuration check
   OpenRouter API : https://openrouter.ai/api/v1
   Listen on      : http://127.0.0.1:8766
   API token      : disabled (local only)
-  Max steps      : 15
+  Max steps      : unlimited
+  Time limit     : none
   OpenRouter timeout: 55 s
   Model exists   : yes
   Accepts images : yes
@@ -210,7 +211,22 @@ RESULT: OK - OpenRouter is reachable and the model accepts images.
 Rough cost per step with `openai/gpt-6.2-sol`: the request carries one
 downscaled screenshot plus the accessibility tree (about 3-8k input tokens)
 and a short JSON answer; expect about **$0.01-0.03 per step**, so a 10-step
-task costs roughly **$0.10-0.30**. A task stops after 15 steps by default.
+task costs roughly **$0.10-0.30**. By default a task has no step limit and no time limit. Set `SCREENAGENT_MAX_STEPS` and/or `SCREENAGENT_TIME_LIMIT_SECONDS` in `.env` to cap it.
+
+### Step and time limits (`.env`)
+
+```ini
+# 0 = no limit. The task runs until the agent says "done" or you tap Stop.
+SCREENAGENT_MAX_STEPS=0
+# Optional wall-clock limit per task, in seconds (0 = no limit, max 604800 = 7 days).
+# Examples: 600 = 10 min, 3600 = 1 hour.
+SCREENAGENT_TIME_LIMIT_SECONDS=0
+```
+
+`wait` actions (the agent waiting for a page or animation) do not count as a
+step. When a limit is reached, the server returns a `done` action with the
+reason, so the app stops the task. Pressing Stop in the app ends a task at any
+time.
 
 Changing the model only needs an edit of `.env` and a restart (`sh run.sh restart`).
 
@@ -344,7 +360,7 @@ Screen Agent app  --POST /api/agent/step-->  server.py  --HTTPS-->  OpenRouter
 Per step the server:
 
 1. Validates the request shape (goal, observation, screenshot data URL, sizes).
-2. Gets or creates the task (`taskId`), enforces `maxSteps` (returns `done` when reached).
+2. Gets or creates the task (`taskId`) and enforces the optional step limit (`maxSteps` > 0) and the optional time limit (`SCREENAGENT_TIME_LIMIT_SECONDS` > 0), returning `done` when either is reached. A `wait` action does not increase the step count.
 3. Builds a system prompt (role, output JSON, action reference, targeting rules,
    safety rules) plus a user message with the goal, step number, screen size,
    visible text, compact elements JSON, selections, recent action log and the
@@ -383,7 +399,7 @@ the only side effect is the OpenRouter HTTP request.
 | `Unauthorized` | `SCREENAGENT_API_TOKEN` is set in `.env` but the app's **API token** field is empty or different. Use the same value or clear both. |
 | `Port 8766 is already in use` | An older server is running: `pkill -f "python3 server.py"`, then `sh run.sh start`. Or change `SCREENAGENT_PORT`. |
 | `the current app is not in the allowed app list` | Clear **Allowed apps** in the app or switch back to an allowed app. |
-| Task stops after 15 steps | `SCREENAGENT_MAX_STEPS` default. Raise it up to 40 in `.env` and restart. |
+| Task runs too long / never stops | Tap Stop in the app, or set `SCREENAGENT_TIME_LIMIT_SECONDS=600` (10 min) or `SCREENAGENT_MAX_STEPS=30` in `.env`, then `sh run.sh restart`. Both default to 0 (no limit). |
 | Task stops by itself while the phone is idle | Enable Termux wakelock and set battery usage to Unrestricted. |
 
 Log file: `~/screenagent/server.log` (INFO lines per request and per model call;
@@ -409,7 +425,7 @@ Verified in this workspace (Linux, Python 3.12):
 
 * The APK was decoded; every schema and rule above comes from the DEX/manifest, not guesses.
 * `python3 -m py_compile` succeeds.
-* `python3 test_server.py`: `Ran 51 tests ... OK (skipped=1)` - 50 tests pass and the 1 live test is skipped without a key.
+* `python3 test_server.py`: `Ran 54 tests ... OK (skipped=1)` - 53 tests pass and the 1 live test is skipped without a key.
 * `sh run.sh start/status/logs/stop` works, and a real request to
   `https://openrouter.ai/api/v1/models` confirmed `openai/gpt-6.2-sol` exists
   and accepts images (`/health` returned `providerReady: true`).
@@ -427,45 +443,63 @@ Not verified here (no OpenRouter credits/key and no Android device in this works
 
 ---
 
-## 12. Rebuilt APK with the server URL pre-filled (`ScreenAgent-fixed.apk`)
+## 12. Rebuilt APK (`ScreenAgent-fixed.apk`)
 
-The original APK was kept exactly as it was. A second, optional build is
-provided: `ScreenAgent-fixed.apk`. It is the same app with **one default value
-changed**, so the Server URL field already contains `http://127.0.0.1:8766` and
-the agent works without typing the URL.
+The original APK was kept exactly as it was. `ScreenAgent-fixed.apk` is the
+same app with these changes:
 
-### What changed (two strings in `Settings`)
+1. **Server URL pre-filled**: `Settings.serverUrl()` asks SharedPreferences for
+   `server_url` with an empty default `""`; that default is now
+   `http://127.0.0.1:8766` (and the unused `DEFAULT_SERVER_URL` constant too).
+   A saved value from the app still wins.
+2. **Auto-approve switch**: a new switch under **Connection & scope**:
+   "Auto-approve risky actions (no confirm dialog)". It is saved at once in
+   SharedPreferences as `auto_approve` (default off). When it is on,
+   `OverlayService.requestConfirmation()` returns APPROVE at once and no
+   confirmation card is shown. The server risk value is still sent and logged.
+3. **No client step limit**: the hidden 40-step safety cap in `AgentRunner` is
+   gone. A task runs until the agent calls `done`, the user taps Stop, the
+   server time limit (if set) is reached, or an error occurs.
+4. **Unlimited step display**: the app accepts `maxSteps: 0` (no limit) from
+   the server. The HUD and chat subtitle show `Step N` without `/0`.
+5. Safety text in the main screen updated for the new behavior.
 
-`Settings.serverUrl()` asks SharedPreferences for `server_url` with an empty
-default `""`; that default is now `"http://127.0.0.1:8766"`. The unused
-`DEFAULT_SERVER_URL` constant was set to the same value. A saved value from the
-app's settings still wins (the user can still edit the field). Exact diff:
-`apk_patch/Settings.smali.patch`.
+Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
+approve methods), `AutoApproveListener.smali` (new class),
+`AgentRunner.smali.patch`, `OverlayService.smali.patch`,
+`ChatPanel.smali.patch`, `MainActivity.smali.patch`.
 
-Nothing else changed: same package `com.freebuff.screenagent`, versionCode 1,
-versionName 1.0, permissions, activities, services, accessibility config,
-resources, UI, class list (149 classes / 695 methods, no missing or extra).
+Same package `com.freebuff.screenagent`, versionCode 1, versionName 1.0,
+permissions, activities, services, accessibility config and resources.
+Class list: 150 classes (149 original + `AutoApproveListener`).
 
 ### Build and verification
 
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
-* Built: `apktool d` -> smali patch -> `apktool b` -> zipalign -> signed (v1/v2/v3) with the tool's built-in debug key.
-* Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953`.
-* Checks run on the rebuilt file: signature + zipalign verified by uber-apk-signer; manifest XML identical to the original; decoded resources identical; `resources.arsc` stored and 4-byte aligned; new bytecode contains `const-string v1, "http://127.0.0.1:8766"` as the `server_url` default.
-* File: `ScreenAgent-fixed.apk`, 98,945 bytes, SHA-256 `f122e7a1588ae4c7593a39c7037f0cf5f3482d1f8d9e6d600578bcec92a656ac`.
+* Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
+* Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
+* Checks run on the rebuilt file: signature + zipalign verified; `AndroidManifest.xml` binary identical to the earlier fixed build; permission set identical; `resources.arsc` stored; new dex classes and strings present (`AutoApproveListener`, `Settings.autoApprove`, `Settings.setAutoApprove`, the switch label, the new safety line).
+* Not verified: installing and using the new switch on a real Android device.
+* File: `ScreenAgent-fixed.apk`, 98,945 bytes, SHA-256 `80da4fbcb3efe8a2da1206599be663c8bc4711b48ad8422438e559686f309ca6`.
 
 ### Install on the phone
 
-The rebuilt APK is signed with a different key than the original, so Android
-will not install it as an update over the old app.
+The rebuilt APK is signed with a different key than the original APK, so Android
+will not install it over the original app.
 
-1. Copy `ScreenAgent-fixed.apk` to the phone (or download it from the chat).
-2. Uninstall the old **Screen Agent** app (Settings -> Apps -> Screen Agent -> Uninstall).
-3. Tap the APK file -> Install (allow "Install unknown apps" for Files if asked).
-4. Open Screen Agent. **Server URL** already shows `http://127.0.0.1:8766`.
-5. Enable again: Allow overlay -> Accessibility service -> Allow screen capture -> Start floating button.
-6. Tap **Save & test**: `Connected. Provider: openrouter (ready)`. Then send a task.
+* From the original Screen Agent app: uninstall it first (Settings -> Apps ->
+  Screen Agent -> Uninstall).
+* From the earlier `ScreenAgent-fixed.apk` (same debug key): just install the
+  new APK over it.
 
-The backend (`server.py`, `.env`, `run.sh`) is unchanged and must be running on
-port 8766 as described in sections 3-6. To go back, uninstall this build and
-install the original `ScreenAgent.apk`.
+1. Download the new `ScreenAgent-fixed.apk` and open it.
+2. Install it. Allow "Install unknown apps" for Files if asked.
+3. Open Screen Agent. **Server URL** shows `http://127.0.0.1:8766`.
+4. If asked, enable again: Allow overlay -> Accessibility service -> Allow screen capture -> Start floating button.
+5. Tap **Save & test**: `Connected. Provider: openrouter (ready)`.
+6. The new switch **Auto-approve risky actions** is in the **Connection & scope** card. Turn it on to skip confirmation cards.
+7. Send a task. Tap Stop on the overlay (or the floating button) to end it at any time.
+
+The backend must be the updated `server.py` (unlimited steps by default, waits
+not counted, optional time limit). To go back, uninstall this build and install
+the original `ScreenAgent.apk`.

@@ -237,6 +237,7 @@ def start_stack(**overrides):
         port=0,
         api_token="",
         max_steps=15,
+        time_limit=0.0,
         max_body_bytes=4_000_000,
         model_check_ttl=3600.0,
         model_check_fail_ttl=0.05,
@@ -507,27 +508,30 @@ class StepTests(BackendTestCase):
         self.assertIn("OBSERVATION NOTE: Initial screen before the task.", text)
         self.assertNotIn(TEST_KEY, json.dumps(body))
 
-    def test_multi_turn_uses_task_id_and_counts_steps(self):
+    def test_multi_turn_uses_task_id_and_wait_does_not_count_as_a_step(self):
         fake, base = self.start()
         fake.queue.append({"content": action_reply({"action": "wait", "ms": 300})})
         fake.queue.append({"content": action_reply({"action": "done", "summary": "Wi-Fi is on."})})
         status, first, _ = self.step(base, apk_step_body())
         self.assertEqual(status, 200, first)
         task_id = first["taskId"]
-        log = [{"step": 1, "action": "wait", "summary": "Waited 300 ms", "ok": True, "result": "Wait finished."}]
+        # A wait is not a step: the counter stays at 0.
+        self.assertEqual(first["step"], 0)
+        log = [{"step": 0, "action": "wait", "summary": "Waited 300 ms", "ok": True, "result": "Wait finished."}]
         history = [{"role": "user", "content": "Earlier goal"}, {"role": "assistant", "content": "Earlier answer"}]
         body2 = apk_step_body(task_id=task_id, action_log=log, messages=history,
                               goal="Open Wi-Fi settings")
         status, second, _ = self.step(base, body2)
         self.assertEqual(status, 200, second)
         self.assertEqual(second["taskId"], task_id)
-        self.assertEqual(second["step"], 2)
+        self.assertEqual(second["step"], 1)
         self.assertEqual(second["action"], {"action": "done", "summary": "Wi-Fi is on."})
         upstream = fake.chat_requests[1]["body"]["messages"]
         self.assertEqual(upstream[1], {"role": "user", "content": "Earlier goal"})
         self.assertEqual(upstream[2], {"role": "assistant", "content": "Earlier answer"})
         text = upstream[-1]["content"][0]["text"]
-        self.assertIn("STEP: 2 of 15", text)
+        self.assertIn("STEP: 1 of 15", text)
+        self.assertIn("wait does not count as a step", text)
         self.assertIn("RECENT ACTION LOG", text)
         self.assertIn("Waited 300 ms", text)
         # A finished task cannot be stepped again.
@@ -537,7 +541,7 @@ class StepTests(BackendTestCase):
     def test_step_limit_returns_done_then_finishes(self):
         fake, base = self.start(max_steps=2)
         for _ in range(2):
-            fake.queue.append({"content": action_reply({"action": "wait", "ms": 100})})
+            fake.queue.append({"content": action_reply({"action": "tap", "x": 540, "y": 600})})
         status, first, _ = self.step(base, apk_step_body())
         self.assertEqual(status, 200, first)
         task_id = first["taskId"]
@@ -552,6 +556,55 @@ class StepTests(BackendTestCase):
         self.assertEqual(len(fake.chat_requests), 2)
         status, fourth, _ = self.step(base, apk_step_body(task_id=task_id))
         self.assertErrorResponse(status, fourth, 409, "TASK_FINISHED")
+
+    def test_wait_does_not_use_up_the_step_limit(self):
+        fake, base = self.start(max_steps=1)
+        fake.queue.append({"content": action_reply({"action": "wait", "ms": 100})})
+        fake.queue.append({"content": action_reply({"action": "tap", "x": 10, "y": 20})})
+        status, first, _ = self.step(base, apk_step_body())
+        self.assertEqual(status, 200, first)
+        self.assertEqual(first["step"], 0)
+        task_id = first["taskId"]
+        status, second, _ = self.step(base, apk_step_body(task_id=task_id))
+        self.assertEqual(status, 200, second)
+        self.assertEqual(second["step"], 1)
+        self.assertEqual(second["action"], {"action": "tap", "x": 10, "y": 20})
+        status, third, _ = self.step(base, apk_step_body(task_id=task_id))
+        self.assertEqual(status, 200, third)
+        self.assertEqual(third["action"]["action"], "done")
+        self.assertIn("step limit (1)", third["action"]["summary"])
+
+    def test_unlimited_steps_by_default(self):
+        fake, base = self.start(max_steps=0)
+        steps = []
+        task_id = ""
+        for _ in range(20):
+            fake.queue.append({"content": action_reply({"action": "tap", "x": 10, "y": 20})})
+            status, body, _ = self.step(base, apk_step_body(task_id=task_id))
+            self.assertEqual(status, 200, body)
+            task_id = body["taskId"]
+            steps.append(body["step"])
+        self.assertEqual(steps, list(range(1, 21)))
+        self.assertEqual(body["maxSteps"], 0)
+        self.assertNotIn("step limit", json.dumps(body))
+
+    def test_time_limit_returns_done(self):
+        fake, base = self.start(max_steps=0, time_limit=0.3)
+        fake.queue.append({"content": action_reply({"action": "tap", "x": 10, "y": 20})})
+        fake.queue.append({"content": action_reply({"action": "tap", "x": 10, "y": 20})})
+        status, first, _ = self.step(base, apk_step_body())
+        self.assertEqual(status, 200, first)
+        task_id = first["taskId"]
+        text = fake.chat_requests[0]["body"]["messages"][-1]["content"][0]["text"]
+        self.assertIn("TIME LEFT:", text)
+        time.sleep(0.35)
+        status, second, _ = self.step(base, apk_step_body(task_id=task_id))
+        self.assertEqual(status, 200, second)
+        self.assertEqual(second["action"]["action"], "done")
+        self.assertIn("time limit", second["action"]["summary"])
+        self.assertEqual(len(fake.chat_requests), 1)
+        status, third, _ = self.step(base, apk_step_body(task_id=task_id))
+        self.assertErrorResponse(status, third, 409, "TASK_FINISHED")
 
     def test_all_action_types_are_returned_with_apk_allowed_keys(self):
         fake, base = self.start()
@@ -954,12 +1007,13 @@ class ConfigTests(unittest.TestCase):
             env_path = os.path.join(tmp, ".env")
             with open(env_path, "w", encoding="utf-8") as fh:
                 fh.write("# comment\nOPENROUTER_API_KEY='sk-or-file-key'\nOPENROUTER_MODEL=\"google/gemini-4-neon\"\n")
-                fh.write("export SCREENAGENT_PORT=9999\nSCREENAGENT_MAX_STEPS=7\nOPENROUTER_TIMEOUT_SECONDS=42\n")
+                fh.write("export SCREENAGENT_PORT=9999\nSCREENAGENT_MAX_STEPS=7\nSCREENAGENT_TIME_LIMIT_SECONDS=300\nOPENROUTER_TIMEOUT_SECONDS=42\n")
             cfg = sa.Config.from_env({"SCREENAGENT_ENV_FILE": env_path, "OPENROUTER_MODEL": "openai/gpt-6.2-sol"}, tmp)
             self.assertEqual(cfg.api_key, "sk-or-file-key")
             self.assertEqual(cfg.model, "openai/gpt-6.2-sol")
             self.assertEqual(cfg.port, 9999)
             self.assertEqual(cfg.max_steps, 7)
+            self.assertEqual(cfg.time_limit, 300.0)
             self.assertEqual(cfg.request_timeout, 42.0)
             self.assertEqual(cfg.base_url, sa.DEFAULT_OPENROUTER_BASE)
 
@@ -969,7 +1023,9 @@ class ConfigTests(unittest.TestCase):
         with self.assertRaises(sa.ConfigError):
             sa.Config.from_env({"OPENROUTER_BASE_URL": "ftp://example.com", "SCREENAGENT_ENV_FILE": "/nonexistent"}, ".")
         with self.assertRaises(sa.ConfigError):
-            sa.Config.from_env({"SCREENAGENT_MAX_STEPS": "99", "SCREENAGENT_ENV_FILE": "/nonexistent"}, ".")
+            sa.Config.from_env({"SCREENAGENT_MAX_STEPS": "-1", "SCREENAGENT_ENV_FILE": "/nonexistent"}, ".")
+        with self.assertRaises(sa.ConfigError):
+            sa.Config.from_env({"SCREENAGENT_TIME_LIMIT_SECONDS": "-5", "SCREENAGENT_ENV_FILE": "/nonexistent"}, ".")
         with self.assertRaises(sa.ConfigError):
             sa.Config.from_env({"OPENROUTER_REASONING_EFFORT": "extreme", "SCREENAGENT_ENV_FILE": "/nonexistent"}, ".")
 
@@ -978,7 +1034,8 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(cfg.host, "127.0.0.1")
         self.assertEqual(cfg.port, 8766)
         self.assertEqual(cfg.model, "openai/gpt-6.2-sol")
-        self.assertEqual(cfg.max_steps, 15)
+        self.assertEqual(cfg.max_steps, 0)
+        self.assertEqual(cfg.time_limit, 0.0)
         self.assertEqual(cfg.api_token, "")
 
 

@@ -1,0 +1,38 @@
+--- a/smali/com/freebuff/screenagent/OverlayService.smali
++++ b/smali/com/freebuff/screenagent/OverlayService.smali
+@@ -8425,6 +8425,8 @@
+ 
+     move-result-object p1
+ 
++    if-lez p2, :cond_hud_nomax
++
+     const-string v1, "/"
+ 
+     invoke-virtual {p1, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+@@ -8435,6 +8437,7 @@
+ 
+     move-result-object p1
+ 
++    :cond_hud_nomax
+     invoke-virtual {p1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+ 
+     move-result-object p1
+@@ -9027,6 +9030,18 @@
+ 
+ .method public requestConfirmation(Lorg/json/JSONObject;Ljava/util/List;)Lcom/freebuff/screenagent/ConfirmCard$Decision;
+     .locals 4
++
++    invoke-static {p0}, Lcom/freebuff/screenagent/Settings;->autoApprove(Landroid/content/Context;)Z
++
++    move-result v0
++
++    if-eqz v0, :cond_autoapprove
++
++    sget-object v0, Lcom/freebuff/screenagent/ConfirmCard$Decision;->APPROVE:Lcom/freebuff/screenagent/ConfirmCard$Decision;
++
++    return-object v0
++
++    :cond_autoapprove
+     .annotation system Ldalvik/annotation/Signature;
+         value = {
+             "(",

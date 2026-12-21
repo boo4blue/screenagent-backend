@@ -1,0 +1,38 @@
+--- a/smali/com/freebuff/screenagent/AgentRunner.smali
++++ b/smali/com/freebuff/screenagent/AgentRunner.smali
+@@ -13,7 +13,7 @@
+ 
+ 
+ # static fields
+-.field private static final CLIENT_HARD_LIMIT:I = 0x28
++.field private static final CLIENT_HARD_LIMIT:I = 0x7fffffff
+ 
+ .field private static final TAG:Ljava/lang/String; = "ScreenAgentRunner"
+ 
+@@ -2899,7 +2899,7 @@
+     add-int/2addr v8, v6
+ 
+     .line 197
+-    const/16 v9, 0x28
++    const v9, 0x7fffffff
+ 
+     if-le v8, v9, :cond_1
+ 
+@@ -3028,8 +3028,6 @@
+     move-result v9
+ 
+     .line 226
+-    if-lez v9, :cond_6
+-
+     iput v9, v1, Lcom/freebuff/screenagent/AgentRunner;->maxSteps:I
+ 
+     .line 227
+@@ -4737,7 +4735,7 @@
+     iput-object v1, p0, Lcom/freebuff/screenagent/AgentRunner;->taskId:Ljava/lang/String;
+ 
+     .line 99
+-    const/16 v1, 0xf
++    const/4 v1, 0x0
+ 
+     iput v1, p0, Lcom/freebuff/screenagent/AgentRunner;->maxSteps:I
+ 

@@ -1,0 +1,36 @@
+--- a/smali/com/freebuff/screenagent/ChatPanel.smali
++++ b/smali/com/freebuff/screenagent/ChatPanel.smali
+@@ -2537,7 +2537,7 @@
+ .end method
+ 
+ .method private updateSubtitle()V
+-    .locals 3
++    .locals 4
+ 
+     .line 427
+     iget-boolean v0, p0, Lcom/freebuff/screenagent/ChatPanel;->listening:Z
+@@ -2589,18 +2589,21 @@
+ 
+     move-result-object v1
+ 
++    iget v3, p0, Lcom/freebuff/screenagent/ChatPanel;->maxSteps:I
++
++    if-lez v3, :cond_sub_nomax
++
+     const-string v2, "/"
+ 
+     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+ 
+-    iget v2, p0, Lcom/freebuff/screenagent/ChatPanel;->maxSteps:I
+-
+-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+ 
++    :cond_sub_nomax
+     invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+ 
+     move-result-object v1

@@ -43,8 +43,9 @@ DEFAULT_OPENROUTER_BASE = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "openai/gpt-6.2-sol"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
-DEFAULT_MAX_STEPS = 15
-CLIENT_HARD_LIMIT = 40            # AgentRunner.CLIENT_HARD_LIMIT in the app
+DEFAULT_MAX_STEPS = 0             # 0 = no step limit (run until done, stop, or time limit)
+MAX_STEPS_CAP = 1_000_000
+DEFAULT_TIME_LIMIT = 0.0          # seconds, 0 = no time limit
 STEP_DEADLINE_SECONDS = 66.0      # the app's read timeout for /api/agent/step is 75 s
 MAX_ATTEMPTS = 2                  # 1 answer + 1 repair attempt
 MAX_UPSTREAM_RESPONSE_BYTES = 1_000_000
@@ -147,6 +148,7 @@ class Config:
     port: int = DEFAULT_PORT
     api_token: str = ""
     max_steps: int = DEFAULT_MAX_STEPS
+    time_limit: float = DEFAULT_TIME_LIMIT
     max_body_bytes: int = 4_000_000
     model_check_ttl: float = 3600.0
     model_check_fail_ttl: float = 30.0
@@ -186,7 +188,8 @@ class Config:
             host=_env_str(environ, "SCREENAGENT_HOST", DEFAULT_HOST) or DEFAULT_HOST,
             port=_env_int(environ, "SCREENAGENT_PORT", DEFAULT_PORT, 1, 65535),
             api_token=_env_str(environ, "SCREENAGENT_API_TOKEN", ""),
-            max_steps=_env_int(environ, "SCREENAGENT_MAX_STEPS", DEFAULT_MAX_STEPS, 1, CLIENT_HARD_LIMIT),
+            max_steps=_env_int(environ, "SCREENAGENT_MAX_STEPS", DEFAULT_MAX_STEPS, 0, MAX_STEPS_CAP),
+            time_limit=_env_float(environ, "SCREENAGENT_TIME_LIMIT_SECONDS", DEFAULT_TIME_LIMIT, 0.0, 604800.0) or 0.0,
             max_body_bytes=_env_int(environ, "SCREENAGENT_MAX_BODY_BYTES", 4_000_000, 200_000, 32_000_000),
             model_check_ttl=_env_float(environ, "SCREENAGENT_MODEL_CHECK_TTL", 3600.0, 0.0, 86400.0) or 3600.0,
             model_check_fail_ttl=_env_float(environ, "SCREENAGENT_MODEL_CHECK_FAIL_TTL", 30.0, 0.0, 3600.0) or 30.0,
@@ -696,7 +699,7 @@ ACTIONS (use exactly these action names and field names)
 - {"action":"scroll","direction":"down","amount":400} - scroll the page in that direction: "down" shows content further down, "up" goes back up, "left" and "right" go sideways (amount 20-5000, default 400).
 - {"action":"swipe","direction":"up","distance":300,"ms":300} - move one finger in that direction; "up" moves the finger up, which scrolls the page down (distance 10-5000, ms 100-5000).
 - {"action":"pinch","center":{"x":..,"y":..},"scale":2.0} - two-finger pinch around a point; scale 0.2-5.0; scale below 1 zooms IN (fingers spread), scale above 1 zooms OUT (fingers close).
-- {"action":"wait","ms":1000} - do nothing for a moment (ms 0-10000). Use while a page or animation loads.
+- {"action":"wait","ms":1000} - do nothing for a moment (ms 0-10000). Use while a page or animation loads. A wait action does not count as a step. Do not wait again and again: pick the smallest wait that fits (usually 500-3000 ms).
 - {"action":"see"} - take a new screenshot when you are unsure what changed.
 - {"action":"done","summary":"..."} - finish the task (summary 1-500 characters). Use it only when the goal is reached or cannot be done, and say why in the summary.
 
@@ -716,7 +719,7 @@ HOW TO WORK
 - Risky steps (paying, buying, deleting, account or security changes, submitting forms) are shown to the user by the app for confirmation. If you believe an action needs the user's confirmation, add "risk":{"required":true,"reasons":["short reason"]} to your reply. If the log says the user denied an action, do not repeat it; choose a different way or call done.
 - If the goal is already visible as complete on the screen, call done. If it is impossible (missing app, login wall, missing data), call done with an honest explanation instead of looping.
 - Stay inside the allowed apps list when one is given.
-- You have a limited number of steps; be efficient and avoid unnecessary actions.
+- Tasks have no fixed step limit unless the prompt states one. The task ends when you call done, when the user stops it, or when the time limit (if given in the prompt) is reached. Be efficient and avoid unnecessary actions.
 - Write "thought" in English. Write "done" summaries in the language of the goal.
 """
 
@@ -739,11 +742,16 @@ def _compact_json(value: Any) -> str:
 
 
 def build_user_text(request: Dict[str, Any], step_no: int, max_steps: int,
-                    images: List[str]) -> str:
+                    images: List[str], time_left: Optional[float] = None) -> str:
     observation = request["observation"]
     lines: List[str] = []
     lines.append("TASK GOAL: " + request["goal"])
-    lines.append("STEP: %d of %d (choose one action; finish with done when complete)" % (step_no, max_steps))
+    if max_steps > 0:
+        lines.append("STEP: %d of %d (wait does not count as a step; choose one action; finish with done when complete)" % (step_no, max_steps))
+    else:
+        lines.append("STEP: %d (no step limit; wait does not count as a step; choose one action; finish with done when complete)" % step_no)
+    if time_left is not None:
+        lines.append("TIME LEFT: about %d s (the task stops automatically when the time limit is reached)" % int(max(0.0, time_left)))
     lines.append("CURRENT APP (package): " + (observation.get("app") or "unknown"))
     screen = observation["screen"]
     lines.append("SCREEN SIZE (pixels): %d x %d" % (int(screen["width"]), int(screen["height"])))
@@ -787,14 +795,15 @@ def build_user_text(request: Dict[str, Any], step_no: int, max_steps: int,
     return "\n".join(lines)
 
 
-def build_model_messages(request: Dict[str, Any], step_no: int, max_steps: int) -> List[Dict[str, Any]]:
+def build_model_messages(request: Dict[str, Any], step_no: int, max_steps: int,
+                         time_left: Optional[float] = None) -> List[Dict[str, Any]]:
     images: List[str] = []
     screenshot = request["observation"].get("screenshot")
     if isinstance(screenshot, str) and screenshot:
         images.append(screenshot)
     for _, image in request["selection_images"]:
         images.append(image)
-    user_text = build_user_text(request, step_no, max_steps, images)
+    user_text = build_user_text(request, step_no, max_steps, images, time_left)
     messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT}]
     for message in request["messages"]:
         messages.append({"role": message["role"], "content": message["content"]})
@@ -1064,10 +1073,19 @@ class ModelCatalog:
 # Task state
 # ---------------------------------------------------------------------------
 
+def _format_seconds(seconds: float) -> str:
+    if seconds >= 60 and abs(seconds - round(seconds)) < 1e-6 and int(round(seconds)) % 60 == 0:
+        return "%d min" % (int(round(seconds)) // 60)
+    if abs(seconds - round(seconds)) < 1e-6:
+        return "%d s" % int(round(seconds))
+    return "%g s" % seconds
+
+
 class Task:
-    def __init__(self, task_id: str, max_steps: int):
+    def __init__(self, task_id: str, max_steps: int, time_limit: float = 0.0):
         self.id = task_id
         self.max_steps = max_steps
+        self.time_limit = time_limit
         self.steps = 0
         self.cancelled = False
         self.closed = False
@@ -1102,7 +1120,7 @@ class App:
             task = self._tasks.get(task_id) if task_id else None
             if task is None:
                 self._purge_tasks()
-                task = Task("task_" + secrets.token_hex(8), self.config.max_steps)
+                task = Task("task_" + secrets.token_hex(8), self.config.max_steps, self.config.time_limit)
                 self._tasks[task.id] = task
             return task
 
@@ -1161,7 +1179,16 @@ class App:
                     raise RequestError(409, "TASK_CANCELLED", "This task was cancelled.")
                 if task.closed:
                     raise RequestError(409, "TASK_FINISHED", "This task is already finished.")
-                if task.steps >= task.max_steps:
+                now = time.monotonic()
+                if task.time_limit > 0 and now - task.created >= task.time_limit:
+                    task.closed = True
+                    summary = "Stopped: the time limit (%s) was reached." % _format_seconds(task.time_limit)
+                    return 200, {
+                        "ok": True, "taskId": task.id, "step": task.steps, "maxSteps": task.max_steps,
+                        "action": {"action": "done", "summary": summary},
+                        "risk": {"required": False, "reasons": []},
+                    }
+                if task.max_steps > 0 and task.steps >= task.max_steps:
                     task.closed = True
                     summary = "Stopped: the step limit (%d) was reached." % task.max_steps
                     return 200, {
@@ -1170,37 +1197,38 @@ class App:
                         "risk": {"required": False, "reasons": []},
                     }
                 step_no = task.steps + 1
-                task.steps = step_no
-                task.updated = time.monotonic()
-            try:
-                result = self._run_model_step(request, task, step_no)
-            except Exception:
-                # A failed step ends the task in the app anyway; keep the counter honest.
-                with task.state_lock:
-                    task.steps = step_no - 1
-                raise
+                time_left = None
+                if task.time_limit > 0:
+                    time_left = max(0.0, task.time_limit - (now - task.created))
+                task.updated = now
+            result = self._run_model_step(request, task, step_no, time_left)
             with task.state_lock:
                 if task.cancelled:
                     raise RequestError(409, "TASK_CANCELLED", "This task was cancelled.")
                 action = result["action"]
                 if action.get("action") == "done":
                     task.closed = True
+                if action.get("action") != "wait":
+                    # Waiting for a page or animation is not a task step.
+                    task.steps += 1
                 task.updated = time.monotonic()
+                done_step = task.steps
             return 200, {
-                "ok": True, "taskId": task.id, "step": step_no, "maxSteps": task.max_steps,
+                "ok": True, "taskId": task.id, "step": done_step, "maxSteps": task.max_steps,
                 "action": action, "risk": result["risk"],
             }
         finally:
             task.step_lock.release()
 
-    def _run_model_step(self, request: Dict[str, Any], task: Task, step_no: int) -> Dict[str, Any]:
+    def _run_model_step(self, request: Dict[str, Any], task: Task, step_no: int,
+                        time_left: Optional[float] = None) -> Dict[str, Any]:
         config = self.config
         if not config.api_key:
             raise RequestError(503, "PROVIDER_NOT_CONFIGURED",
                                "OpenRouter API key is not configured on the server. Set OPENROUTER_API_KEY in ~/screenagent/.env and restart the server.")
         started = time.monotonic()
         deadline = started + STEP_DEADLINE_SECONDS
-        messages = build_model_messages(request, step_no, task.max_steps)
+        messages = build_model_messages(request, step_no, task.max_steps, time_left)
         catalog = self.catalog.check()
         json_mode = catalog.get("jsonMode") is True
         last_error = ""
@@ -1425,7 +1453,8 @@ def run_check(config: Config) -> int:
     print("  OpenRouter API : %s" % config.base_url)
     print("  Listen on      : http://%s:%d" % (config.host, config.port))
     print("  API token      : %s" % ("enabled (shared token required)" if config.api_token else "disabled (local only)"))
-    print("  Max steps      : %d" % config.max_steps)
+    print("  Max steps      : %s" % (str(config.max_steps) if config.max_steps > 0 else "unlimited"))
+    print("  Time limit     : %s" % (_format_seconds(config.time_limit) if config.time_limit > 0 else "none"))
     print("  OpenRouter timeout: %.0f s" % config.request_timeout)
     if not config.api_key:
         print("RESULT: no API key, cannot test OpenRouter.")
@@ -1473,9 +1502,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     LOG.info("Screen Agent backend %s listening on http://%s:%d", VERSION, config.host, config.port)
-    LOG.info("Model: %s  key: %s  api-token: %s  max-steps: %d",
+    LOG.info("Model: %s  key: %s  api-token: %s  max-steps: %s  time-limit: %s",
              config.model, "configured" if config.api_key else "MISSING",
-             "enabled" if config.api_token else "disabled", config.max_steps)
+             "enabled" if config.api_token else "disabled",
+             str(config.max_steps) if config.max_steps > 0 else "unlimited",
+             _format_seconds(config.time_limit) if config.time_limit > 0 else "none")
     try:
         httpd.serve_forever(poll_interval=0.25)
     except KeyboardInterrupt:
