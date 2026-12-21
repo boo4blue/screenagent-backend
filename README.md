@@ -527,11 +527,16 @@ same app with these changes:
     and detail in the right order (`Stopped by user.` / `Stopped during the tap
     loop.`).
 14. **Tap-loop stop ends the task immediately**: when the tap loop is stopped
-    (Stop button, a cancelled/blocked tap, or a capture error), the runner now
-    finalizes the stop inside `tapAction()` and `runTask()` also aborts right
-    after `executeAction()` if `stopRequested` is set or `active` is false.
-    The task no longer logs the tap error and then sends another step (the
-    model's `done` step) after the stop.
+    (Stop button or a capture error), the runner finalizes the stop inside
+    `tapAction()` and `runTask()` also aborts right after `executeAction()` if
+    `stopRequested` is set or `active` is false. The task no longer logs the
+    tap error and then sends another step (the model's `done` step) after the
+    stop.
+15. **Cancelled taps no longer stop the task**: a tap gesture cancelled or
+    blocked by Android (without a Stop press) is now retried up to 3 times
+    with a 150 ms gap. Only after all 3 attempts fail does the tap step return
+    a normal error to the model, with no automatic `stopWithError` and no stop
+    flag. The task ends only on an explicit Stop press or a real capture error.
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
@@ -555,9 +560,9 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
 * Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
-* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). `AgentRunner.tapAction()` now calls `stopWithError` and `finishStopped` when a tap in a repeated-tap loop is cancelled, its stop branches call `finishStopped`, and `runTask()` has an early stop check right after `executeAction()`.
+* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). In `AgentRunner.tapAction()`, cancelled taps are retried 3 times with 150 ms gaps (no automatic stop), the stop branches call `finishStopped`, and `runTask()` has an early stop check right after `executeAction()`.
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `ebee585e5bbf6d5e59f38e08eec7f76070433d89358c918399b9223c7ae12f3b`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `97b9012cfe2ef05540e539c6574f74ad9c5cbb54c116cbf4989df0a66bd9d2bf`.
 
 ### Install on the phone
 
