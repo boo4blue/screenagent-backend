@@ -28,7 +28,8 @@ jobs:
           import zipfile
           zipfile.ZipFile("/tmp/deliverables.zip").extractall(".")
           PY
-          sha256sum ScreenAgent-fixed.apk server.py
+          cp /tmp/deliverables.zip ./screenagent-backend-v1.0.0.zip
+          sha256sum ScreenAgent-fixed.apk server.py screenagent-backend-v1.0.0.zip
           ls -la
       - name: Commit files
         run: |
@@ -39,6 +40,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes to commit."
           else
-            git commit -m "Import backend files and ScreenAgent-fixed.apk"
+            git commit -m "Add zip bundle of backend files and ScreenAgent-fixed.apk"
             git push
           fi
