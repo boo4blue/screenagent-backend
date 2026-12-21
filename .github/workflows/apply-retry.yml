@@ -1,0 +1,25 @@
+name: Apply retry build
+on: push
+permissions:
+  contents: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and apply overlay
+        run: |
+          curl -fsSL -o /tmp/update.zip https://screenagent-downloads-d396hd-preview.freebuff.site/ScreenAgent-overlay.zip
+          echo "22714fa4c858fc9ef074d238f7e299861b2f53bdb340b8b2f7588da4215f7879  /tmp/update.zip" | sha256sum -c -
+          unzip -oq /tmp/update.zip -d /tmp/update
+          rm -rf .apkbuild screenagent
+          cp -a /tmp/update/project/. ./project/
+          cp -a /tmp/update/root/. .
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo no changes; exit 0; fi
+          git commit -m "Apply retry build ec713336"
+          git push
