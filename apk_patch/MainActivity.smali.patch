@@ -72,3 +72,46 @@
  
      invoke-direct {v7, v1}, Lcom/freebuff/screenagent/MainActivity;->safetyLine(Ljava/lang/String;)Landroid/widget/TextView;
  
+@@ -1319,6 +1375,42 @@
+ 
+     .line 396
+     :cond_5
++    invoke-virtual {p0}, Lcom/freebuff/screenagent/MainActivity;->getContentResolver()Landroid/content/ContentResolver;
++
++    move-result-object v0
++
++    const-string v2, "enabled_accessibility_services"
++
++    invoke-static {v0, v2}, Landroid/provider/Settings$Secure;->getString(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;
++
++    move-result-object v0
++
++    if-nez v0, :acc_false
++
++    const-string v2, "com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService"
++
++    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
++
++    move-result v2
++
++    if-eqz v2, :acc_true
++
++    const-string v2, "com.freebuff.screenagent/.AgentAccessibilityService"
++
++    invoke-virtual {v0, v2}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
++
++    move-result v2
++
++    if-eqz v2, :acc_true
++
++    :acc_false
++    const/4 v1, 0x0
++
++    return v1
++
++    :acc_true
++    const/4 v1, 0x1
++
+     return v1
+ .end method
+ 

@@ -506,12 +506,22 @@ same app with these changes:
     Tapping the floating button while a task runs now opens the chat panel
     instead of stopping the task. The chat Stop button, HUD Stop button, menu
     Stop button and notification Stop action still stop a task.
+11. **Capture-start crash and accessibility badge**: fixed the crash when screen
+    capture starts. The wake-lock hook added to `OverlayService.refreshForeground()`
+    used a register that held an object on one branch and a number on another;
+    Android rejected the method when the service loaded. It now uses a separate
+    register. `updateWakeLock()` also catches any wake-lock error and acquires the
+    lock only when it is not already held. The main screen now also checks
+    Android's saved `enabled_accessibility_services` setting, so the Accessibility
+    service badge shows On even before the service reconnects (for example right
+    after the app restarts).
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
 `CopyLogClickListener.smali` (new class), `Actions.smali.patch`,
 `AgentRunner.smali.patch`, `OverlayService.smali.patch`,
-`ChatPanel.smali.patch`, `LocalLog.smali.patch`, `MainActivity.smali.patch`,
+`ChatPanel.smali.patch`, `LocalLog.smali.patch`, `MainActivity.smali.patch`
+(url default, Auto-approve switch, accessibility badge fallback),
 `ScreenCaptureManager.smali.patch`, `AndroidManifest.xml.patch` (WAKE_LOCK).
 
 Same package `com.freebuff.screenagent`, versionCode 1, versionName 1.0,
@@ -528,9 +538,9 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
 * Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
-* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`).
+* Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`).
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `96101a086a1e20bde13261f5f2dc8c5a5eada0cf9dd0d4308721af6bafefdf7c`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `727c9202df85e79e1fef6f35b35da38d442d1425b927ba7dc421b6b6891312df`.
 
 ### Install on the phone
 
