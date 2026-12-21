@@ -1,5 +1,5 @@
---- a/smali/com/freebuff/screenagent/Actions.smali
-+++ b/smali/com/freebuff/screenagent/Actions.smali
+--- .apkbuild/dec_orig/smali/com/freebuff/screenagent/Actions.smali	2026-12-21 09:25:48.311558897 +0000
++++ .apkbuild/dec/smali/com/freebuff/screenagent/Actions.smali	2026-12-21 09:28:23.336684895 +0000
 @@ -143,7 +143,7 @@
  .end method
  
@@ -92,6 +92,24 @@
      return-object v0
  
      .line 321
+@@ -3911,7 +3962,7 @@
+     const/4 v0, -0x1
+ 
+     :goto_2
+-    const/16 v1, 0x1f4
++    const/16 v1, 0x1f40
+ 
+     const/16 v4, 0x2710
+ 
+@@ -3971,7 +4022,7 @@
+ 
+     .line 232
+     :cond_3
+-    const-string v0, "summary must be 1 to 500 characters."
++    const-string v0, "summary must be 1 to 8000 characters."
+ 
+     invoke-static {v0}, Lcom/freebuff/screenagent/Actions;->bad(Ljava/lang/String;)Ljava/lang/IllegalArgumentException;
+ 
 @@ -4361,6 +4412,86 @@
      goto :goto_5
  
@@ -150,9 +168,9 @@
 +
 +    const-string v6, "intervalMs"
 +
-+    const-wide/high16 v2, 0x4049000000000000L    # 50.0
++    const-wide/high16 v2, 0x4024000000000000L    # 10.0
 +
-+    const-wide v4, 0x40c3880000000000L    # 10000.0
++    const-wide v4, 0x40ed4c0000000000L    # 60000.0
 +
 +    move-object v0, p0
 +

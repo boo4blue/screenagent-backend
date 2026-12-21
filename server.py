@@ -37,6 +37,8 @@ from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
 
+import selffix
+
 VERSION = "1.0.0"
 
 DEFAULT_OPENROUTER_BASE = "https://openrouter.ai/api/v1"
@@ -45,6 +47,9 @@ DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8766
 DEFAULT_MAX_STEPS = 0             # 0 = no step limit (run until done, stop, or time limit)
 MAX_STEPS_CAP = 1_000_000
+MAX_TASK_STEPS = 10_000
+MODES = ("ask", "task", "auto")
+INTENTS = ("question", "task", "both")
 DEFAULT_TIME_LIMIT = 0.0          # seconds, 0 = no time limit
 STEP_DEADLINE_SECONDS = 66.0      # the app's read timeout for /api/agent/step is 75 s
 MAX_ATTEMPTS = 2                  # 1 answer + 1 repair attempt
@@ -156,6 +161,8 @@ class Config:
     task_ttl: float = 1800.0
     log_level: str = "INFO"
     env_file: str = ""
+    coding_model: str = ""
+    self_fix: bool = True
 
     @classmethod
     def from_env(cls, environ: Optional[Dict[str, str]] = None,
@@ -197,6 +204,8 @@ class Config:
             task_ttl=_env_float(environ, "SCREENAGENT_TASK_TTL", 1800.0, 30.0, 86400.0) or 1800.0,
             log_level=_env_str(environ, "SCREENAGENT_LOG_LEVEL", "INFO").upper() or "INFO",
             env_file=env_file,
+            coding_model=_env_str(environ, "OPENROUTER_CODING_MODEL", ""),
+            self_fix=_env_str(environ, "SCREENAGENT_SELF_FIX", "on").lower() not in ("off", "0", "false", "no"),
         )
         return cfg
 
@@ -348,7 +357,7 @@ def validate_action(raw: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str], 
                 _require_number(raw, "count", 1, 1000, "count", whole=True)
                 out["count"] = int(raw["count"])
             if "intervalMs" in raw:
-                _require_number(raw, "intervalMs", 50, 10000, "intervalMs", whole=True)
+                _require_number(raw, "intervalMs", 10, 60000, "intervalMs", whole=True)
                 out["intervalMs"] = int(raw["intervalMs"])
         elif name == "doubleTap":
             _target_or_point(raw, out)
@@ -406,8 +415,8 @@ def validate_action(raw: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str], 
             if not isinstance(summary, str):
                 raise ActionError("summary must be a string.")
             summary = summary.strip()
-            if len(summary) < 1 or len(summary) > 500:
-                raise ActionError("summary must be 1 to 500 characters.")
+            if len(summary) < 1 or len(summary) > 8000:
+                raise ActionError("summary must be 1 to 8000 characters.")
             out["summary"] = summary
         else:  # pragma: no cover - guarded by ACTION_NAMES
             raise ActionError("Unknown action.")
@@ -673,7 +682,26 @@ def validate_step_request(body: Any) -> Dict[str, Any]:
     task_id = body.get("taskId")
     if not isinstance(task_id, str) or not task_id.strip():
         task_id = ""
+    mode = body.get("mode", "task")
+    if mode not in MODES:
+        raise RequestError(400, "INVALID_REQUEST", "mode must be ask, task or auto.")
+
+    def whole(key: str, lo: int, hi: int) -> Optional[int]:
+        value = body.get(key)
+        if value is None:
+            return None
+        if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
+            raise RequestError(400, "INVALID_REQUEST", "%s must be a whole number from %d to %d." % (key, lo, hi))
+        return value
+
+    auto_amount = body.get("autoAmount", False)
+    if not isinstance(auto_amount, bool):
+        raise RequestError(400, "INVALID_REQUEST", "autoAmount must be true or false.")
     return {
+        "mode": mode,
+        "max_steps": whole("maxSteps", 0, MAX_TASK_STEPS),
+        "auto_amount": auto_amount,
+        "tap_interval_ms": whole("tapIntervalMs", 10, 60000),
         "task_id": task_id.strip()[:100],
         "goal": goal,
         "messages": _sanitize_messages(body.get("messages")),
@@ -699,7 +727,7 @@ Reply with ONE JSON object and nothing else (no markdown, no code fences, no tex
 ACTIONS (use exactly these action names and field names)
 - {"action":"tap","target":"Sign in"} - tap the element whose text, description or view id matches. Prefer this form.
 - {"action":"tap","x":540,"y":1200} - tap screen pixel coordinates.
-- {"action":"tap","target":"Like","count":50,"intervalMs":200} - tap the same target many times in one action. "count" is 1-1000 (default 1). "intervalMs" is the pause between taps in milliseconds, 50-10000 (default 200). Use it when the goal needs many taps on the same spot (for example 100 likes, or pressing "+" 20 times). The app does all taps in one step, and the Stop button ends the loop between taps. Do not use count when the screen changes after each tap; then use one tap per step and call see.
+- {"action":"tap","target":"Like","count":50,"intervalMs":200} - tap the same target many times in one action. "count" is 1-1000 (default 1). "intervalMs" is the time between tap starts in milliseconds, 10-60000; choose the speed the task needs, or omit it to use the user's default. Use it when the goal needs many taps on the same spot (for example 100 likes, or pressing "+" 20 times). The app does all taps in one step, and the Stop button ends the loop between taps. Do not use count when the screen changes after each tap; then use one tap per step and call see.
 - {"action":"doubleTap", ...} - same targeting fields as tap (no count or intervalMs).
 - {"action":"longPress", ..., "ms":800} - press and hold (ms 100-10000, default 800).
 - {"action":"typeText","text":"hello","submit":false} - replace the text of the currently focused editable field. "submit":true presses Enter after typing. Tap the field first if none is focused. The app refuses to type into password or secret fields.
@@ -708,9 +736,9 @@ ACTIONS (use exactly these action names and field names)
 - {"action":"scroll","direction":"down","amount":400} - scroll the page in that direction: "down" shows content further down, "up" goes back up, "left" and "right" go sideways (amount 20-5000, default 400).
 - {"action":"swipe","direction":"up","distance":300,"ms":300} - move one finger in that direction; "up" moves the finger up, which scrolls the page down (distance 10-5000, ms 100-5000).
 - {"action":"pinch","center":{"x":..,"y":..},"scale":2.0} - two-finger pinch around a point; scale 0.2-5.0; scale below 1 zooms IN (fingers spread), scale above 1 zooms OUT (fingers close).
-- {"action":"wait","ms":1000} - do nothing for a moment (ms 0-10000). Use while a page or animation loads. A wait action does not count as a step. Do not wait again and again: pick the smallest wait that fits (usually 500-3000 ms).
+- {"action":"wait","ms":1000} - do nothing for a moment (ms 0-10000). Use while a page or animation loads. Waiting, see, failed and denied actions do not count as steps. Do not wait again and again: pick the smallest wait that fits (usually 500-3000 ms).
 - {"action":"see"} - take a new screenshot when you are unsure what changed.
-- {"action":"done","summary":"..."} - finish the task (summary 1-500 characters). Use it only when the goal is reached or cannot be done, and say why in the summary.
+- {"action":"done","summary":"..."} - finish the task (summary 1-8000 characters). Use it only when the goal is reached or cannot be done, and say why in the summary.
 
 TARGETING AND COORDINATES
 - The app resolves "target" by matching element text, content description and view id (case-insensitive, partial match). You may force a kind with the prefixes "text:", "desc:" or "id:", or tap a rectangle with "bounds:left,top,right,bottom".
@@ -800,6 +828,22 @@ def build_user_text(request: Dict[str, Any], step_no: int, max_steps: int,
     else:
         lines.append('No screenshot is attached to this step. Rely on the accessibility tree and visible text, or use {"action":"see"} if you need a fresh screenshot.')
     lines.append("")
+    mode = request.get("mode", "task")
+    if mode == "ask":
+        lines.append('ASK MODE: answer the question in text. The only allowed action is "done" with the full answer as summary.')
+    elif mode == "auto":
+        intent = request.get("intent")
+        if intent:
+            lines.append("AUTO MODE: intent is %s." % intent)
+        else:
+            lines.append('AUTO MODE: add a top-level "intent" field: "question", "task" or "both". No action runs without it.')
+        lines.append('For a question, answer with done. For both, act first and put the answer in the done summary.')
+    if request.get("want_estimate"):
+        lines.append('Add a top-level "estimatedSteps" field (1-10000): successful actions you expect this task to need.')
+    if request.get("tap_interval_ms"):
+        lines.append("DEFAULT TAP INTERVAL: %d ms." % request["tap_interval_ms"])
+    if request.get("stuck"):
+        lines.append("WARNING: recent actions are not making progress. Try a different approach. Repeating is fine only if the goal needs it.")
     lines.append('Reply now with ONLY the JSON object: {"thought":"...","action":{...},"risk":{"required":false,"reasons":[]}}')
     return "\n".join(lines)
 
@@ -1029,7 +1073,8 @@ def parse_model_reply(content: str) -> Tuple[Optional[Dict[str, Any]], Optional[
         return None, verr
     if thought:
         thought = thought.strip()[:300]
-    return {"action": action, "model_risk": model_risk, "risk_level": risk_level, "thought": thought}, None
+    return {"action": action, "model_risk": model_risk, "risk_level": risk_level, "thought": thought,
+            "intent": obj.get("intent"), "estimate": obj.get("estimatedSteps")}, None
 
 
 class ModelCatalog:
@@ -1090,12 +1135,36 @@ def _format_seconds(seconds: float) -> str:
     return "%g s" % seconds
 
 
+def check_mode(mode: str, intent: Optional[str], parsed: Dict[str, Any]) -> str:
+    """Server-side action blocking. Returns an error for the model, or ""."""
+    name = parsed["action"].get("action")
+    if mode == "ask" and name != "done":
+        return "Ask mode allows no phone actions. Answer with the done action."
+    if mode == "auto":
+        intent = intent or parsed.get("intent")
+        if intent not in INTENTS:
+            return 'Auto mode needs a top-level "intent": "question", "task" or "both".'
+        if intent == "question" and name != "done":
+            return "A question allows no phone actions. Answer with the done action."
+    return ""
+
+
+def _fingerprint(observation: Dict[str, Any]) -> int:
+    return hash((observation.get("app"), observation.get("visibleText"),
+                 _compact_json([_compact_element(e) for e in observation.get("elements") or []])))
+
+
 class Task:
     def __init__(self, task_id: str, max_steps: int, time_limit: float = 0.0):
         self.id = task_id
         self.max_steps = max_steps
         self.time_limit = time_limit
         self.steps = 0
+        self.intent: Optional[str] = None
+        self.estimated = False
+        self.pending: Optional[Tuple[str, int]] = None   # (action JSON, screen) awaiting its result
+        self.history: List[Tuple[str, int]] = []
+        self.no_progress = 0
         self.cancelled = False
         self.closed = False
         self.created = time.monotonic()
@@ -1112,6 +1181,7 @@ class App:
     def __init__(self, config: Config):
         self.config = config
         self.catalog = ModelCatalog(config)
+        self.selffix = selffix.SelfFix(config, sys.modules[__name__])
         self._tasks: Dict[str, Task] = {}
         self._tasks_lock = threading.Lock()
 
@@ -1132,6 +1202,32 @@ class App:
                 task = Task("task_" + secrets.token_hex(8), self.config.max_steps, self.config.time_limit)
                 self._tasks[task.id] = task
             return task
+
+    def _record_result(self, task: Task, request: Dict[str, Any]) -> bool:
+        """Count the previous action only if it succeeded and made progress. Returns stuck."""
+        pending, task.pending = task.pending, None
+        log = request["action_log"]
+        if pending is None:
+            return False
+        name = json.loads(pending[0])["action"]
+        screen = _fingerprint(request["observation"])
+        repeated = bool(task.history) and task.history[-1] == pending and screen == pending[1]
+        if name not in ("wait", "see") and log and log[-1]["ok"] and not repeated:
+            task.steps += 1
+            task.no_progress = 0
+        else:
+            task.no_progress += 1
+        task.history = (task.history + [pending])[-6:]
+        same = len(task.history) == 6 and len(set(task.history)) == 1
+        return same or task.no_progress >= 12
+
+    def app_error(self, body: Any) -> Tuple[int, Dict[str, Any]]:
+        if not isinstance(body, dict) or body.get("type") != "app_error" or not isinstance(body.get("message"), str):
+            raise RequestError(400, "INVALID_REQUEST", "Expected type app_error and a message.")
+        message = selffix.redact(body["message"][:1000], scrub, 1000)
+        LOG.error("app error: %s", message)
+        self.selffix.submit("app_error", message)
+        return 200, {"ok": True}
 
     # -- endpoints ---------------------------------------------------------
 
@@ -1189,6 +1285,15 @@ class App:
                 if task.closed:
                     raise RequestError(409, "TASK_FINISHED", "This task is already finished.")
                 now = time.monotonic()
+                stuck = self._record_result(task, request)
+                if request["max_steps"] is not None and not (request["auto_amount"] and task.estimated):
+                    task.max_steps = request["max_steps"]
+                request["intent"] = task.intent
+                request["want_estimate"] = request["auto_amount"] and not task.estimated
+                request["stuck"] = stuck
+                if stuck:
+                    LOG.warning("task=%s looks stuck", task.id)
+                    self.selffix.submit("stuck", "Recent actions: %s" % [h[0][:200] for h in task.history])
                 if task.time_limit > 0 and now - task.created >= task.time_limit:
                     task.closed = True
                     summary = "Stopped: the time limit (%s) was reached." % _format_seconds(task.time_limit)
@@ -1215,17 +1320,32 @@ class App:
                 if task.cancelled:
                     raise RequestError(409, "TASK_CANCELLED", "This task was cancelled.")
                 action = result["action"]
-                if action.get("action") == "done":
+                task.intent = task.intent or result.get("intent")
+                if request["want_estimate"]:
+                    estimate = result.get("estimate")
+                    if isinstance(estimate, int) and not isinstance(estimate, bool) and estimate > 0:
+                        # Headroom so a slightly low estimate does not cut the task short.
+                        padded = min(MAX_TASK_STEPS, estimate + estimate // 2 + 3)
+                        task.max_steps = min(padded, task.max_steps) if task.max_steps > 0 else padded
+                        task.estimated = True
+                        LOG.info("task=%s estimated steps=%d limit=%d", task.id, estimate, task.max_steps)
+                name = action.get("action")
+                if name == "done":
                     task.closed = True
-                if action.get("action") != "wait":
-                    # Waiting for a page or animation is not a task step.
-                    task.steps += 1
+                else:
+                    task.pending = (_compact_json(action), _fingerprint(request["observation"]))
                 task.updated = time.monotonic()
-                done_step = task.steps
-            return 200, {
-                "ok": True, "taskId": task.id, "step": done_step, "maxSteps": task.max_steps,
+                shown = task.steps + (0 if name in ("done", "wait", "see") else 1)
+            payload = {
+                "ok": True, "taskId": task.id, "step": shown, "maxSteps": task.max_steps,
                 "action": action, "risk": result["risk"],
             }
+            if task.intent:
+                payload["intent"] = task.intent
+            notice = self.selffix.notice()
+            if notice:
+                payload["notice"] = notice
+            return 200, payload
         finally:
             task.step_lock.release()
 
@@ -1270,6 +1390,13 @@ class App:
             content = extract_reply_content(response)
             parsed, last_error = parse_model_reply(content)
             if parsed is not None:
+                last_error = check_mode(request["mode"], task.intent, parsed)
+                if last_error:
+                    parsed = None
+                elif (parsed["action"]["action"] == "tap" and "count" in parsed["action"]
+                        and "intervalMs" not in parsed["action"] and request["tap_interval_ms"]):
+                    parsed["action"]["intervalMs"] = request["tap_interval_ms"]
+            if parsed is not None:
                 break
             LOG.warning("model reply rejected task=%s step=%d attempt=%d: %s",
                         task.id, step_no, attempt, scrub(last_error, 200))
@@ -1303,7 +1430,8 @@ class App:
         LOG.info("step done task=%s step=%d action=%s risk=%s attempts=%d latency=%.1fs %s",
                  task.id, step_no, action.get("action"), risk["required"], attempt,
                  time.monotonic() - started, tokens)
-        return {"action": action, "risk": risk}
+        intent = parsed.get("intent") if request["mode"] == "auto" else None
+        return {"action": action, "risk": risk, "intent": intent, "estimate": parsed.get("estimate")}
 
 
 # ---------------------------------------------------------------------------
@@ -1342,6 +1470,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(exc.status, {"ok": False, "error": exc.message, "code": exc.code})
             return
         LOG.exception("Unhandled server error")
+        app = getattr(self.server, "app", None)
+        if app is not None:
+            app.selffix.submit("server_exception", "".join(
+                selffix.traceback.format_exception(type(exc), exc, exc.__traceback__)))
         self._send(500, {"ok": False, "error": "Internal server error on the Screen Agent backend. Check the server log.", "code": "INTERNAL"})
 
     def _check_auth(self) -> None:
@@ -1409,13 +1541,15 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/health":
                 self._send(405, {"ok": False, "error": "Method not allowed. Use GET.", "code": "METHOD_NOT_ALLOWED"})
                 return
-            if path not in ("/api/agent/step", "/api/agent/cancel"):
+            if path not in ("/api/agent/step", "/api/agent/cancel", "/api/agent/error"):
                 self._send(404, {"ok": False, "error": "Not found.", "code": "NOT_FOUND"})
                 return
             self._check_auth()
             body = self._read_json()
             if path == "/api/agent/step":
                 status, payload = app.step(body)
+            elif path == "/api/agent/error":
+                status, payload = app.app_error(body)
             else:
                 status, payload = app.cancel(body)
             self._send(status, payload)

@@ -1,5 +1,5 @@
---- a/smali/com/freebuff/screenagent/ScreenCaptureManager.smali
-+++ b/smali/com/freebuff/screenagent/ScreenCaptureManager.smali
+--- .apkbuild/dec_orig/smali/com/freebuff/screenagent/ScreenCaptureManager.smali	2026-12-21 09:25:48.311558897 +0000
++++ .apkbuild/dec/smali/com/freebuff/screenagent/ScreenCaptureManager.smali	2026-12-21 09:45:40.697395100 +0000
 @@ -1312,7 +1312,7 @@
  .end method
  
@@ -18,7 +18,7 @@
 +
 +    iget-object v2, p0, Lcom/freebuff/screenagent/ScreenCaptureManager;->virtualDisplay:Landroid/hardware/display/VirtualDisplay;
 +
-+    if-nez v2, :resize_done
++    if-eqz v2, :resize_done
 +
 +    iget v3, p0, Lcom/freebuff/screenagent/ScreenCaptureManager;->width:I
 +

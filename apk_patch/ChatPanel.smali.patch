@@ -1,5 +1,5 @@
---- a/smali/com/freebuff/screenagent/ChatPanel.smali
-+++ b/smali/com/freebuff/screenagent/ChatPanel.smali
+--- .apkbuild/dec_orig/smali/com/freebuff/screenagent/ChatPanel.smali	2026-12-21 09:25:48.311558897 +0000
++++ .apkbuild/dec/smali/com/freebuff/screenagent/ChatPanel.smali	2026-12-21 09:28:23.335540609 +0000
 @@ -900,6 +900,58 @@
      .line 173
      invoke-virtual {v12, v15}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
@@ -59,7 +59,16 @@
      .line 174
      new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
  
-@@ -2537,7 +2589,7 @@
+@@ -1475,6 +1527,8 @@
+ .method private addViewBeforeTyping(Landroid/view/View;)V
+     .locals 2
+ 
++    invoke-static {p1}, Lcom/freebuff/screenagent/Extras;->decorateMessage(Landroid/view/View;)V
++
+     .line 281
+     iget-object v0, p0, Lcom/freebuff/screenagent/ChatPanel;->typingRow:Landroid/widget/LinearLayout;
+ 
+@@ -2537,7 +2591,7 @@
  .end method
  
  .method private updateSubtitle()V
@@ -68,7 +77,7 @@
  
      .line 427
      iget-boolean v0, p0, Lcom/freebuff/screenagent/ChatPanel;->listening:Z
-@@ -2589,18 +2641,21 @@
+@@ -2589,18 +2643,21 @@
  
      move-result-object v1
  
@@ -93,7 +102,7 @@
      invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
  
      move-result-object v1
-@@ -3707,6 +3762,72 @@
+@@ -3707,6 +3764,72 @@
      return-void
  .end method
  

@@ -1,0 +1,177 @@
+--- .apkbuild/dec_orig/smali/com/freebuff/screenagent/ChatPanel.smali	2026-12-21 09:25:48.311558897 +0000
++++ .apkbuild/dec/smali/com/freebuff/screenagent/ChatPanel.smali	2026-12-21 09:28:23.335540609 +0000
+@@ -900,6 +900,58 @@
+     .line 173
+     invoke-virtual {v12, v15}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+ 
++    const-string v1, "Copy"
++
++    const v2, -0x9b84
++
++    const/high16 v4, 0x41300000    # 11.0f
++
++    invoke-static {v7, v1, v4, v2, v10}, Lcom/freebuff/screenagent/Ui;->text(Landroid/content/Context;Ljava/lang/String;FIZ)Landroid/widget/TextView;
++
++    move-result-object v15
++
++    const/high16 v1, 0x41200000    # 10.0f
++
++    invoke-static {v7, v1}, Lcom/freebuff/screenagent/Ui;->dpi(Landroid/content/Context;F)I
++
++    move-result v1
++
++    const/high16 v2, 0x40a00000    # 5.0f
++
++    invoke-static {v7, v2}, Lcom/freebuff/screenagent/Ui;->dpi(Landroid/content/Context;F)I
++
++    move-result v2
++
++    invoke-virtual {v15, v1, v2, v1, v2}, Landroid/widget/TextView;->setPadding(IIII)V
++
++    const v2, -0xc4e1d6
++
++    const v3, -0xafd8c9
++
++    const/high16 v4, 0x41100000    # 9.0f
++
++    const v5, -0xa4d5c5
++
++    const/high16 v6, 0x3f800000    # 1.0f
++
++    move-object v1, v7
++
++    invoke-static/range {v1 .. v6}, Lcom/freebuff/screenagent/Ui;->pressableRound(Landroid/content/Context;IIFIF)Landroid/graphics/drawable/Drawable;
++
++    move-result-object v1
++
++    invoke-virtual {v15, v1}, Landroid/widget/TextView;->setBackground(Landroid/graphics/drawable/Drawable;)V
++
++    invoke-virtual {v15, v10}, Landroid/widget/TextView;->setClickable(Z)V
++
++    new-instance v1, Lcom/freebuff/screenagent/CopyLogClickListener;
++
++    invoke-direct {v1, v0}, Lcom/freebuff/screenagent/CopyLogClickListener;-><init>(Lcom/freebuff/screenagent/ChatPanel;)V
++
++    invoke-virtual {v15, v1}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
++
++    invoke-virtual {v12, v15}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
++
+     .line 174
+     new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
+ 
+@@ -1475,6 +1527,8 @@
+ .method private addViewBeforeTyping(Landroid/view/View;)V
+     .locals 2
+ 
++    invoke-static {p1}, Lcom/freebuff/screenagent/Extras;->decorateMessage(Landroid/view/View;)V
++
+     .line 281
+     iget-object v0, p0, Lcom/freebuff/screenagent/ChatPanel;->typingRow:Landroid/widget/LinearLayout;
+ 
+@@ -2537,7 +2591,7 @@
+ .end method
+ 
+ .method private updateSubtitle()V
+-    .locals 3
++    .locals 4
+ 
+     .line 427
+     iget-boolean v0, p0, Lcom/freebuff/screenagent/ChatPanel;->listening:Z
+@@ -2589,18 +2643,21 @@
+ 
+     move-result-object v1
+ 
++    iget v3, p0, Lcom/freebuff/screenagent/ChatPanel;->maxSteps:I
++
++    if-lez v3, :cond_sub_nomax
++
+     const-string v2, "/"
+ 
+     invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+ 
+-    iget v2, p0, Lcom/freebuff/screenagent/ChatPanel;->maxSteps:I
+-
+-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
++    invoke-virtual {v1, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+ 
+     move-result-object v1
+ 
++    :cond_sub_nomax
+     invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+ 
+     move-result-object v1
+@@ -3707,6 +3764,72 @@
+     return-void
+ .end method
+ 
++.method public copyLog()V
++    .locals 4
++
++    iget-object v0, p0, Lcom/freebuff/screenagent/ChatPanel;->logText:Landroid/widget/TextView;
++
++    const-string v1, ""
++
++    if-nez v0, :copy_have_text
++
++    move-object v0, v1
++
++    goto :copy_clip
++
++    :copy_have_text
++    invoke-virtual {v0}, Landroid/widget/TextView;->getText()Ljava/lang/CharSequence;
++
++    move-result-object v0
++
++    if-nez v0, :copy_have_text_ok
++
++    move-object v0, v1
++
++    goto :copy_clip
++
++    :copy_have_text_ok
++    invoke-interface {v0}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
++
++    move-result-object v0
++
++    :copy_clip
++    iget-object v1, p0, Lcom/freebuff/screenagent/ChatPanel;->ctx:Landroid/content/Context;
++
++    const-string v2, "clipboard"
++
++    invoke-virtual {v1, v2}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
++
++    move-result-object v1
++
++    check-cast v1, Landroid/content/ClipboardManager;
++
++    if-eqz v1, :copy_toast
++
++    const-string v2, "Screen Agent log"
++
++    invoke-static {v2, v0}, Landroid/content/ClipData;->newPlainText(Ljava/lang/CharSequence;Ljava/lang/CharSequence;)Landroid/content/ClipData;
++
++    move-result-object v2
++
++    invoke-virtual {v1, v2}, Landroid/content/ClipboardManager;->setPrimaryClip(Landroid/content/ClipData;)V
++
++    :copy_toast
++    iget-object v1, p0, Lcom/freebuff/screenagent/ChatPanel;->ctx:Landroid/content/Context;
++
++    const-string v2, "Log copied"
++
++    const/4 v3, 0x0
++
++    invoke-static {v1, v2, v3}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
++
++    move-result-object v1
++
++    invoke-virtual {v1}, Landroid/widget/Toast;->show()V
++
++    return-void
++.end method
++
+ .method public setLogText(Ljava/lang/String;)V
+     .locals 1
+ 

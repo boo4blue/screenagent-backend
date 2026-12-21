@@ -607,3 +607,20 @@ will not install it over the original app.
 The backend must be the updated `server.py` (unlimited steps by default, waits
 not counted, optional time limit). To go back, uninstall this build and install
 the original `ScreenAgent.apk`.
+
+## 13. Feature update (chat, task amount, modes, tap speed, self-fix)
+
+1. Long-press a chat message to copy it. Long replies have Show more / Show less.
+2. "Max task steps" (0 = forever, max 10000) is sent as `maxSteps`. Only successful, progress-making actions count, confirmed by the next request. `wait`, `see`, failed, denied and identical actions that leave the screen unchanged do not count.
+3. "Auto task amount": the model's estimate, plus 50% and 3 steps of headroom, becomes the limit (never above your own number).
+4. Mode Ask / Task / Auto. The server blocks actions in Ask mode and until Auto mode has an `intent`.
+5. Taps: count 1-1000, interval 10-60000 ms (time between tap starts). Taps are batched up to the system stroke limit, about 1 s per gesture, so Stop stays responsive. There is no automatic repeated-tap brake.
+6. Self-fix (`selffix.py`): set `OPENROUTER_CODING_MODEL`; `SCREENAGENT_SELF_FIX=off` disables it. It runs on server exceptions, app errors (`POST /api/agent/error`) and stuck tasks, at most 5 times per server run and 5 minutes apart.
+   - Only the parsing and prompt-building functions listed in `selffix.EDITABLE` can be changed. Auth, secrets, validation, risk and Ask blocking cannot.
+   - A patch is syntax-checked, tested in a temporary copy, backed up to `server.py.bak`, then hot-reloaded.
+   - App causes only write a diff to `selffix_proposals/` for you to review.
+   - Error context is scrubbed but can still contain some screen-derived text, which is sent to OpenRouter. The name checks are a guard, not a sandbox.
+7. Copy `selffix.py` next to `server.py` when installing.
+- `maxSteps` from the app overrides `SCREENAGENT_MAX_STEPS`.
+
+8. Fixed inverted checks left by the section 12 changes: runs stopping after the first action, Stop buttons ignored during a run, wake lock, accessibility status, capture resize and screen log notes.

@@ -349,8 +349,8 @@ class ActionValidatorTests(unittest.TestCase):
         self.bad({"action": "tap", "target": "Like", "count": 2.5}, "count must be a whole number.")
         self.bad({"action": "tap", "target": "Like", "count": "5"}, "count must be a number.")
         self.bad({"action": "tap", "target": "Like", "count": True}, "count must be a number.")
-        self.bad({"action": "tap", "target": "Like", "intervalMs": 49}, "intervalMs must be between 50 and 10000.")
-        self.bad({"action": "tap", "target": "Like", "intervalMs": 10001}, "intervalMs must be between 50 and 10000.")
+        self.bad({"action": "tap", "target": "Like", "intervalMs": 9}, "intervalMs must be between 10 and 60000.")
+        self.bad({"action": "tap", "target": "Like", "intervalMs": 60001}, "intervalMs must be between 10 and 60000.")
         self.bad({"action": "tap", "target": "Like", "intervalMs": 100.5}, "intervalMs must be a whole number.")
         self.bad({"action": "doubleTap", "target": "A", "count": 3}, 'Action has an unknown field "count".')
         self.bad({"action": "doubleTap", "target": "A", "intervalMs": 200}, 'Action has an unknown field "intervalMs".')
@@ -376,7 +376,7 @@ class ActionValidatorTests(unittest.TestCase):
         self.bad({"action": "wait", "ms": -1}, "ms must be between 0 and 10000.")
         self.bad({"action": "wait", "ms": 10000.5}, "ms must be a whole number.")
         self.bad({"action": "done"}, "summary must be a string.")
-        self.bad({"action": "done", "summary": ""}, "summary must be 1 to 500 characters.")
+        self.bad({"action": "done", "summary": ""}, "summary must be 1 to 8000 characters.")
 
     def test_reply_parsing(self):
         parsed, err = sa.parse_model_reply('```json\n{"thought":"x","action":{"action":"tap","target":"Wi-Fi"}}\n```')
@@ -542,7 +542,7 @@ class StepTests(BackendTestCase):
         status, second, _ = self.step(base, body2)
         self.assertEqual(status, 200, second)
         self.assertEqual(second["taskId"], task_id)
-        self.assertEqual(second["step"], 1)
+        self.assertEqual(second["step"], 0)
         self.assertEqual(second["action"], {"action": "done", "summary": "Wi-Fi is on."})
         upstream = fake.chat_requests[1]["body"]["messages"]
         self.assertEqual(upstream[1], {"role": "user", "content": "Earlier goal"})
@@ -558,21 +558,21 @@ class StepTests(BackendTestCase):
 
     def test_step_limit_returns_done_then_finishes(self):
         fake, base = self.start(max_steps=2)
-        for _ in range(2):
-            fake.queue.append({"content": action_reply({"action": "tap", "x": 540, "y": 600})})
+        for x in (540, 541):
+            fake.queue.append({"content": action_reply({"action": "tap", "x": x, "y": 600})})
         status, first, _ = self.step(base, apk_step_body())
         self.assertEqual(status, 200, first)
         task_id = first["taskId"]
-        status, second, _ = self.step(base, apk_step_body(task_id=task_id))
+        status, second, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
         self.assertEqual(status, 200, second)
         self.assertEqual(second["step"], 2)
         self.assertEqual(second["maxSteps"], 2)
-        status, third, _ = self.step(base, apk_step_body(task_id=task_id))
+        status, third, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
         self.assertEqual(status, 200, third)
         self.assertEqual(third["action"]["action"], "done")
         self.assertIn("step limit (2)", third["action"]["summary"])
         self.assertEqual(len(fake.chat_requests), 2)
-        status, fourth, _ = self.step(base, apk_step_body(task_id=task_id))
+        status, fourth, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
         self.assertErrorResponse(status, fourth, 409, "TASK_FINISHED")
 
     def test_wait_does_not_use_up_the_step_limit(self):
@@ -583,11 +583,11 @@ class StepTests(BackendTestCase):
         self.assertEqual(status, 200, first)
         self.assertEqual(first["step"], 0)
         task_id = first["taskId"]
-        status, second, _ = self.step(base, apk_step_body(task_id=task_id))
+        status, second, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
         self.assertEqual(status, 200, second)
         self.assertEqual(second["step"], 1)
         self.assertEqual(second["action"], {"action": "tap", "x": 10, "y": 20})
-        status, third, _ = self.step(base, apk_step_body(task_id=task_id))
+        status, third, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
         self.assertEqual(status, 200, third)
         self.assertEqual(third["action"]["action"], "done")
         self.assertIn("step limit (1)", third["action"]["summary"])
@@ -597,8 +597,8 @@ class StepTests(BackendTestCase):
         steps = []
         task_id = ""
         for _ in range(20):
-            fake.queue.append({"content": action_reply({"action": "tap", "x": 10, "y": 20})})
-            status, body, _ = self.step(base, apk_step_body(task_id=task_id))
+            fake.queue.append({"content": action_reply({"action": "tap", "x": len(steps), "y": 20})})
+            status, body, _ = self.step(base, apk_step_body(task_id=task_id, action_log=[{"action": "tap", "ok": True}]))
             self.assertEqual(status, 200, body)
             task_id = body["taskId"]
             steps.append(body["step"])
@@ -698,11 +698,11 @@ class StepTests(BackendTestCase):
         self.assertEqual(len(fake.chat_requests), 2)
         first_repair = fake.chat_requests[1]["body"]["messages"][-1]["content"]
         self.assertIn('Unknown action "fly"', first_repair)
-        # The task is not advanced by a failed model call: supply taskId-less retry and check step is 1.
+        # The task is not advanced by a failed model call: supply taskId-less retry and check see is not counted.
         fake.queue.append({"content": action_reply({"action": "see"})})
         status, body, _ = self.step(base, apk_step_body())
         self.assertEqual(status, 200, body)
-        self.assertEqual(body["step"], 1)
+        self.assertEqual(body["step"], 0)
 
     def test_model_reply_without_action_is_repaired(self):
         fake, base = self.start()
@@ -1019,6 +1019,99 @@ class BadRequestTests(BackendTestCase):
 # ---------------------------------------------------------------------------
 # Configuration / env file
 # ---------------------------------------------------------------------------
+
+class FeatureTests(unittest.TestCase):
+    def setUp(self):
+        self.app = sa.App(sa.Config(api_key="k"))
+        self.app.catalog.check = lambda: {"jsonMode": False}
+        self.replies = []
+        self.original = sa.call_openrouter
+        sa.call_openrouter = lambda c, p, t: {"choices": [{"message": {"content": self.replies.pop(0)}}]}
+        self.addCleanup(setattr, sa, "call_openrouter", self.original)
+
+    def step(self, reply, task_id=None, log=None, **extra):
+        self.replies.append(reply)
+        body = apk_step_body(task_id=task_id, action_log=log)
+        body.update(extra)
+        return self.app.step(body)[1]
+
+    def test_field_validation(self):
+        for extra in ({"mode": "x"}, {"maxSteps": 10001}, {"maxSteps": -1}, {"maxSteps": True},
+                      {"autoAmount": "yes"}, {"tapIntervalMs": 9}):
+            with self.assertRaises(sa.RequestError):
+                sa.validate_step_request(dict(apk_step_body(), **extra))
+        for value, ok in ((9, False), (10, True), (60000, True), (60001, False)):
+            action = {"action": "tap", "x": 1, "y": 1, "count": 1000, "intervalMs": value}
+            self.assertEqual(sa.validate_action(action)[2] is None, ok)
+
+    def test_ask_mode_blocks_actions(self):
+        tap = action_reply({"action": "tap", "x": 1, "y": 1})
+        self.replies.append(tap)
+        with self.assertRaises(sa.UpstreamError):
+            self.step(tap, mode="ask")
+
+    def test_auto_mode_needs_intent(self):
+        tap = {"action": "tap", "x": 1, "y": 1}
+        self.replies.append(action_reply(tap))
+        out = self.step(json.dumps({"intent": "task", "action": tap}), mode="auto")
+        self.assertEqual(out["intent"], "task")
+        self.assertTrue(sa.check_mode("auto", "question", {"action": tap}))
+
+    def test_only_successful_progress_counts(self):
+        tap = action_reply({"action": "tap", "x": 1, "y": 1})
+        task = self.step(tap)["taskId"]
+        entry = {"action": "tap", "ok": False}
+        self.step(action_reply({"action": "see"}), task, [entry])
+        self.assertEqual(self.app._tasks[task].steps, 0)
+        self.step(tap, task, [dict(entry, ok=True)])      # see does not count
+        self.assertEqual(self.app._tasks[task].steps, 0)
+        self.step(tap, task, [dict(entry, ok=True)])
+        self.assertEqual(self.app._tasks[task].steps, 1)
+
+    def test_auto_amount_and_default_interval(self):
+        reply = json.dumps({"estimatedSteps": 10, "action": {"action": "tap", "x": 1, "y": 1, "count": 5}})
+        out = self.step(reply, autoAmount=True, tapIntervalMs=25, maxSteps=0)
+        self.assertEqual(out["maxSteps"], 18)
+        self.assertEqual(out["action"]["intervalMs"], 25)
+
+    def test_selffix_patch_checks(self):
+        import selffix
+        src = "def _format_seconds(seconds):\n    return 'a'\n\nX = 1\n"
+        new = selffix.check_patch(src, "_format_seconds", "def _format_seconds(seconds):\n    return 'b'")
+        self.assertIn("'b'", new)
+        self.assertIn("X = 1", new)
+        for bad in ("def _format_seconds(seconds):\n    return open('x')",
+                    "def _format_seconds(seconds):\n    import os",
+                    "def _format_seconds(a):\n    return a", "def _format_seconds(seconds:\n"):
+            with self.assertRaises((ValueError, SyntaxError)):
+                selffix.check_patch(src, "_format_seconds", bad)
+        with self.assertRaises(ValueError):
+            selffix.check_patch(src, "scrub", "def scrub():\n    pass")
+        self.assertNotIn(TEST_KEY, selffix.redact("token=" + TEST_KEY, sa.scrub))
+
+    def test_selffix_apply_and_reject(self):
+        import selffix
+        import tempfile
+        import types
+        source = "def _format_seconds(seconds):\n    return 'a'\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            module = types.ModuleType("fake")
+            module.__file__ = os.path.join(tmp, "server.py")
+            module.LOG, module.scrub = logging.getLogger("fake"), sa.scrub
+            exec(source, module.__dict__)
+            with open(module.__file__, "w") as fh:
+                fh.write(source)
+            for passes, expected in ((False, "a"), (True, "b")):
+                fix = selffix.SelfFix(sa.Config(), module, tester=lambda *a: passes)
+                fix._ask = lambda *a: {"code": "def _format_seconds(seconds):\n    return 'b'"}
+                fix.fix_server("_format_seconds", "")
+                self.assertEqual(module._format_seconds(1), expected)
+
+    def test_app_error_endpoint_validation(self):
+        self.assertEqual(self.app.app_error({"type": "app_error", "message": "boom"})[0], 200)
+        with self.assertRaises(sa.RequestError):
+            self.app.app_error({})
+
 
 class ConfigTests(unittest.TestCase):
     def test_env_file_is_loaded_and_environment_wins(self):
