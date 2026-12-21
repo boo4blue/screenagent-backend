@@ -18,10 +18,11 @@ jobs:
       - name: Download and verify
         run: |
           curl -fsSL https://screenagent-downloads-d396hd-preview.freebuff.site/screenagent-backend.zip -o /tmp/deliverables.zip
-          echo "9b084f6114218860401a099c76f203ce669de0fba8ddbb9b3316427e573a52fb  /tmp/deliverables.zip" | sha256sum -c -
+          echo "2a59cd37c746e076ffeba4182715d567951226d1aa76190a9b14b4e9c18623d7  /tmp/deliverables.zip" | sha256sum -c -
       - name: Extract
         run: |
           unzip -o /tmp/deliverables.zip -d .
+          cp /tmp/deliverables.zip screenagent-backend.zip
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
@@ -30,6 +31,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "No changes"
           else
-            git commit -m "Update APK and backend package: log copy button, action checks, capture fix"
+            git commit -m "Update APK and backend package: log copy, action checks, capture fix"
             git push
           fi
