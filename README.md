@@ -78,8 +78,8 @@ The app validates every returned action and **rejects unknown fields**.
 
 | `action` | Required fields | Optional fields | Limits / notes |
 | --- | --- | --- | --- |
-| `tap` | `target` OR (`x` + `y`) | `risk` | target 1-300 chars; x, y 0-20000 |
-| `doubleTap` | `target` OR (`x` + `y`) | `risk` | same as tap |
+| `tap` | `target` OR (`x` + `y`) | `count`, `intervalMs`, `risk` | target 1-300 chars; x, y 0-20000; count whole number 1-1000 (default 1); intervalMs whole number 50-10000 (default 200) |
+| `doubleTap` | `target` OR (`x` + `y`) | `risk` | same as tap (no count or intervalMs) |
 | `longPress` | `target` OR (`x` + `y`) | `ms`, `risk` | ms whole number 100-10000, default 800 |
 | `typeText` | `text` | `submit`, `risk` | text <= 2000 chars; empty only if `submit:true`; sets text of the focused editable field; blocked on password fields |
 | `pressKey` | `key` | `risk` | 1-24 chars; supported: enter/return, back/escape/esc, home, recents/appswitch, notifications, quicksettings (Android 12+), powerdialog (Android 12+) |
@@ -90,6 +90,16 @@ The app validates every returned action and **rejects unknown fields**.
 | `wait` | `ms` | `risk` | whole number 0-10000 |
 | `see` | - | `risk` | re-capture screenshot + observation |
 | `done` | `summary` | `risk` | summary 1-500 chars; ends the task and shows the summary |
+
+`tap` can repeat the same tap many times in one step:
+`{"action":"tap","target":"Like","count":50,"intervalMs":200}` taps the
+same target 50 times with a 200 ms pause between taps. `count` is a whole
+number from 1 to 1000 (default 1). `intervalMs` is the pause between taps in
+milliseconds, a whole number from 50 to 10000 (default 200). The app does the
+whole loop in one step without screenshots between taps, and checks Stop
+between taps (the notification **Stop agent** button works while the floating
+button is hidden). This needs the rebuilt APK from section 12: older APKs
+reject `count` and `intervalMs` as unknown fields.
 
 Target strings are matched by the app against element text, content description
 and view id (case-insensitive, partial), or with the prefixes `text:`, `desc:`,
@@ -463,24 +473,32 @@ same app with these changes:
 4. **Unlimited step display**: the app accepts `maxSteps: 0` (no limit) from
    the server. The HUD and chat subtitle show `Step N` without `/0`.
 5. Safety text in the main screen updated for the new behavior.
+6. **Repeated tap**: `tap` accepts two optional extra fields, `count` (whole
+   number 1-1000, default 1) and `intervalMs` (pause between taps in ms,
+   whole number 50-10000, default 200). `AgentRunner.tapAction()` loops the
+   taps at the resolved point, checks Stop between taps (in 80 ms chunks
+   during long pauses), and reports e.g. `Tapped "Like" 50 times (every
+   200 ms)`. `Actions.describe()` shows `Tap "Like" x50` on the HUD and the
+   confirmation card. `doubleTap` and `longPress` do not accept these fields.
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
-`AgentRunner.smali.patch`, `OverlayService.smali.patch`,
+`Actions.smali.patch`, `AgentRunner.smali.patch`, `OverlayService.smali.patch`,
 `ChatPanel.smali.patch`, `MainActivity.smali.patch`.
 
 Same package `com.freebuff.screenagent`, versionCode 1, versionName 1.0,
 permissions, activities, services, accessibility config and resources.
-Class list: 150 classes (149 original + `AutoApproveListener`).
+Class list: 150 classes (149 original + `AutoApproveListener`); one new private
+method `AgentRunner.tapAction()` plus new branches in `Actions`.
 
 ### Build and verification
 
 * Tools: apktool 3.0.3, uber-apk-signer 1.3.0, Temurin JRE 17.
 * Built: `apktool d` -> smali patches -> `apktool b` -> zipalign -> signed (v2/v3) with the tool's built-in debug key.
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
-* Checks run on the rebuilt file: signature + zipalign verified; `AndroidManifest.xml` binary identical to the earlier fixed build; permission set identical; `resources.arsc` stored; new dex classes and strings present (`AutoApproveListener`, `Settings.autoApprove`, `Settings.setAutoApprove`, the switch label, the new safety line).
-* Not verified: installing and using the new switch on a real Android device.
-* File: `ScreenAgent-fixed.apk`, 98,945 bytes, SHA-256 `80da4fbcb3efe8a2da1206599be663c8bc4711b48ad8422438e559686f309ca6`.
+* Checks run on the rebuilt file: signature + zipalign verified; `AndroidManifest.xml` and `resources.arsc` binary identical to the earlier fixed build; permission set identical; new dex classes, methods and strings present (`AutoApproveListener`, `Settings.autoApprove`, `Settings.setAutoApprove`, `AgentRunner.tapAction`, `intervalMs`, `Tapped ... times (every ... ms)`).
+* Not verified: installing and using the new switch or the repeated tap loop on a real Android device.
+* File: `ScreenAgent-fixed.apk`, 98,945 bytes, SHA-256 `7dfc5b26162ceac35545b2f3502b7aeffd0b14546c349ee5570bf6b1924d41f3`.
 
 ### Install on the phone
 
@@ -498,7 +516,7 @@ will not install it over the original app.
 4. If asked, enable again: Allow overlay -> Accessibility service -> Allow screen capture -> Start floating button.
 5. Tap **Save & test**: `Connected. Provider: openrouter (ready)`.
 6. The new switch **Auto-approve risky actions** is in the **Connection & scope** card. Turn it on to skip confirmation cards.
-7. Send a task. Tap Stop on the overlay (or the floating button) to end it at any time.
+7. Send a task. Tap Stop on the overlay (or the floating button) to end it at any time. During a repeated tap loop use the notification **Stop agent** button to stop.
 
 The backend must be the updated `server.py` (unlimited steps by default, waits
 not counted, optional time limit). To go back, uninstall this build and install

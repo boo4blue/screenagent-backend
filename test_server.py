@@ -295,6 +295,13 @@ class ActionValidatorTests(unittest.TestCase):
         self.ok({"action": "see"}, {"action": "see"})
         self.ok({"action": "tap", "target": "  Wi-Fi  "}, {"action": "tap", "target": "Wi-Fi"})
         self.ok({"action": "tap", "x": 10, "y": 20}, {"action": "tap", "x": 10, "y": 20})
+        self.ok({"action": "tap", "target": "Like", "count": 50, "intervalMs": 200},
+                {"action": "tap", "target": "Like", "count": 50, "intervalMs": 200})
+        self.ok({"action": "tap", "x": 10, "y": 20, "count": 1}, {"action": "tap", "x": 10, "y": 20, "count": 1})
+        self.ok({"action": "tap", "target": "Plus", "count": 1000, "intervalMs": 10000},
+                {"action": "tap", "target": "Plus", "count": 1000, "intervalMs": 10000})
+        self.ok({"action": "tap", "target": "Next", "intervalMs": 50},
+                {"action": "tap", "target": "Next", "intervalMs": 50})
         self.ok({"action": "doubleTap", "x": 1.5, "y": 2.5}, {"action": "doubleTap", "x": 1.5, "y": 2.5})
         self.ok({"action": "longPress", "target": "Icon"}, {"action": "longPress", "target": "Icon", "ms": 800})
         self.ok({"action": "longPress", "x": 5, "y": 6, "ms": 1500}, {"action": "longPress", "x": 5, "y": 6, "ms": 1500})
@@ -337,6 +344,17 @@ class ActionValidatorTests(unittest.TestCase):
         self.bad({"action": "tap", "target": "   "}, "target must be 1 to 300 characters.")
         self.bad({"action": "tap", "target": "x" * 301}, "target must be 1 to 300 characters.")
         self.bad({"action": "tap", "target": "A", "risk": "extreme"}, 'risk must be "low", "normal", or "high" when present.')
+        self.bad({"action": "tap", "target": "Like", "count": 0}, "count must be between 1 and 1000.")
+        self.bad({"action": "tap", "target": "Like", "count": 1001}, "count must be between 1 and 1000.")
+        self.bad({"action": "tap", "target": "Like", "count": 2.5}, "count must be a whole number.")
+        self.bad({"action": "tap", "target": "Like", "count": "5"}, "count must be a number.")
+        self.bad({"action": "tap", "target": "Like", "count": True}, "count must be a number.")
+        self.bad({"action": "tap", "target": "Like", "intervalMs": 49}, "intervalMs must be between 50 and 10000.")
+        self.bad({"action": "tap", "target": "Like", "intervalMs": 10001}, "intervalMs must be between 50 and 10000.")
+        self.bad({"action": "tap", "target": "Like", "intervalMs": 100.5}, "intervalMs must be a whole number.")
+        self.bad({"action": "doubleTap", "target": "A", "count": 3}, 'Action has an unknown field "count".')
+        self.bad({"action": "doubleTap", "target": "A", "intervalMs": 200}, 'Action has an unknown field "intervalMs".')
+        self.bad({"action": "longPress", "target": "A", "count": 3}, 'Action has an unknown field "count".')
         self.bad({"action": "longPress", "target": "A", "ms": 50}, "ms must be between 100 and 10000.")
         self.bad({"action": "longPress", "target": "A", "ms": 800.5}, "ms must be a whole number.")
         self.bad({"action": "typeText"}, "text must be a string.")
@@ -612,6 +630,8 @@ class StepTests(BackendTestCase):
             ({"action": "see"}, {"action": "see"}),
             ({"action": "tap", "target": "Wi-Fi"}, {"action": "tap", "target": "Wi-Fi"}),
             ({"action": "tap", "x": 540, "y": 600}, {"action": "tap", "x": 540, "y": 600}),
+            ({"action": "tap", "target": "Like", "count": 25, "intervalMs": 150},
+             {"action": "tap", "target": "Like", "count": 25, "intervalMs": 150}),
             ({"action": "doubleTap", "x": 100, "y": 200}, {"action": "doubleTap", "x": 100, "y": 200}),
             ({"action": "longPress", "target": "Wi-Fi", "ms": 900}, {"action": "longPress", "target": "Wi-Fi", "ms": 900}),
             ({"action": "typeText", "text": "hello", "submit": False}, {"action": "typeText", "text": "hello", "submit": False}),

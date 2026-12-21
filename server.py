@@ -216,7 +216,7 @@ RISK_LEVELS = frozenset({"low", "normal", "high"})
 # ("risk" is accepted on every action and is handled separately.)
 ALLOWED_KEYS: Dict[str, frozenset] = {
     "see": frozenset({"action", "risk"}),
-    "tap": frozenset({"action", "risk", "x", "y", "target"}),
+    "tap": frozenset({"action", "risk", "x", "y", "target", "count", "intervalMs"}),
     "doubleTap": frozenset({"action", "risk", "x", "y", "target"}),
     "longPress": frozenset({"action", "risk", "x", "y", "target", "ms"}),
     "typeText": frozenset({"action", "risk", "text", "submit"}),
@@ -342,7 +342,15 @@ def validate_action(raw: Any) -> Tuple[Optional[Dict[str, Any]], Optional[str], 
 
         if name == "see":
             pass
-        elif name in ("tap", "doubleTap"):
+        elif name == "tap":
+            _target_or_point(raw, out)
+            if "count" in raw:
+                _require_number(raw, "count", 1, 1000, "count", whole=True)
+                out["count"] = int(raw["count"])
+            if "intervalMs" in raw:
+                _require_number(raw, "intervalMs", 50, 10000, "intervalMs", whole=True)
+                out["intervalMs"] = int(raw["intervalMs"])
+        elif name == "doubleTap":
             _target_or_point(raw, out)
         elif name == "longPress":
             _target_or_point(raw, out)
@@ -691,7 +699,8 @@ Reply with ONE JSON object and nothing else (no markdown, no code fences, no tex
 ACTIONS (use exactly these action names and field names)
 - {"action":"tap","target":"Sign in"} - tap the element whose text, description or view id matches. Prefer this form.
 - {"action":"tap","x":540,"y":1200} - tap screen pixel coordinates.
-- {"action":"doubleTap", ...} - same targeting fields as tap.
+- {"action":"tap","target":"Like","count":50,"intervalMs":200} - tap the same target many times in one action. "count" is 1-1000 (default 1). "intervalMs" is the pause between taps in milliseconds, 50-10000 (default 200). Use it when the goal needs many taps on the same spot (for example 100 likes, or pressing "+" 20 times). The app does all taps in one step, and the Stop button ends the loop between taps. Do not use count when the screen changes after each tap; then use one tap per step and call see.
+- {"action":"doubleTap", ...} - same targeting fields as tap (no count or intervalMs).
 - {"action":"longPress", ..., "ms":800} - press and hold (ms 100-10000, default 800).
 - {"action":"typeText","text":"hello","submit":false} - replace the text of the currently focused editable field. "submit":true presses Enter after typing. Tap the field first if none is focused. The app refuses to type into password or secret fields.
 - {"action":"pressKey","key":"enter"} - supported keys: enter (or return), back (escape/esc), home, recents (appswitch), notifications, quicksettings (Android 12+), powerdialog (Android 12+).
