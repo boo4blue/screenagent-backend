@@ -1,0 +1,20 @@
+Manifest-Version: 1.0
+
+Name: AndroidManifest.xml
+SHA-256-Digest: QAVzer7mjhQ35IW+1aW3iWL8MGaugyrdTGLMAYetqJY=
+
+Name: classes.dex
+SHA-256-Digest: EtmDU3Z5+2wpyE16cgnCCYenwvW+Ctc+RGwb4GgLnCc=
+
+Name: res/drawable/ic_launcher.xml
+SHA-256-Digest: V3Q4SV90Fvg4xLl9VT1S/Xr4pSf/SreoH6YSl9lJzSI=
+
+Name: res/drawable/ic_notification.xml
+SHA-256-Digest: 3KkjqFXjJYmStPCVoaRF0M8zyjDcivyx6tlTf5Qbb1Y=
+
+Name: res/xml/accessibility_service_config.xml
+SHA-256-Digest: FfSrNES4zVeWboTgPKxlBHtXzAN4yc455/klqVl23tw=
+
+Name: resources.arsc
+SHA-256-Digest: YwSxSBdAStDlZS4ikbv+pwmdNOqMvxx4PVeoAbPR7a8=
+

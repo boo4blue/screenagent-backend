@@ -1,0 +1,6 @@
+# Screen Agent backend - Python requirements
+#
+# Nothing to install: server.py and test_server.py use only the Python 3.9+
+# standard library. That keeps the install small and reliable on Termux.
+#
+# Optional packages are NOT needed. Do not add any.

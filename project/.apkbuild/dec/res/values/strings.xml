@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_description">Screen Agent reads the screen and performs taps, typing, drags, swipes, pinches, and scrolls when you ask it to. Password and secret fields are redacted, and typing into them is blocked. The service only acts on tasks you start from the floating button.</string>
+    <string name="accessibility_label">Screen Agent</string>
+    <string name="app_name">Screen Agent</string>
+</resources>

@@ -1,0 +1,64 @@
+--- a/smali/com/freebuff/screenagent/Settings.smali
++++ b/smali/com/freebuff/screenagent/Settings.smali
+@@ -12,7 +12,7 @@
+ 
+ 
+ # static fields
+-.field public static final DEFAULT_SERVER_URL:Ljava/lang/String; = ""
++.field public static final DEFAULT_SERVER_URL:Ljava/lang/String; = "http://127.0.0.1:8766"
+ 
+ .field private static final PREFS:Ljava/lang/String; = "screen_agent_settings"
+ 
+@@ -364,7 +364,7 @@
+ 
+     const-string v0, "server_url"
+ 
+-    const-string v1, ""
++    const-string v1, "http://127.0.0.1:8766"
+ 
+     invoke-interface {p0, v0, v1}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+ 
+@@ -504,3 +504,43 @@
+ 
+     return p0
+ .end method
++
++.method public static autoApprove(Landroid/content/Context;)Z
++    .locals 3
++
++    invoke-static {p0}, Lcom/freebuff/screenagent/Settings;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
++
++    move-result-object v0
++
++    const-string v1, "auto_approve"
++
++    const/4 v2, 0x0
++
++    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
++
++    move-result v0
++
++    return v0
++.end method
++
++.method public static setAutoApprove(Landroid/content/Context;Z)V
++    .locals 2
++
++    invoke-static {p0}, Lcom/freebuff/screenagent/Settings;->prefs(Landroid/content/Context;)Landroid/content/SharedPreferences;
++
++    move-result-object v0
++
++    invoke-interface {v0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
++
++    move-result-object v0
++
++    const-string v1, "auto_approve"
++
++    invoke-interface {v0, v1, p1}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
++
++    move-result-object v0
++
++    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V
++
++    return-void
++.end method

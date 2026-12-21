@@ -1,0 +1,29 @@
+--- a/smali/com/freebuff/screenagent/ConfirmCard.smali
++++ b/smali/com/freebuff/screenagent/ConfirmCard.smali
+@@ -445,7 +445,7 @@
+ 
+     .line 88
+     :cond_3
+-    const-string v0, "Approve only if you trust this step. Deny lets the agent try another way. Stop ends the whole task."
++    const-string v0, "Approve only if you trust this step. Deny lets the agent try another way. Dismiss closes this prompt."
+ 
+     const v1, -0x8e7e58
+ 
+@@ -649,7 +649,7 @@
+     invoke-virtual {v8, v2, v13}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+ 
+     .line 116
+-    const-string v0, "Stop task"
++    const-string v0, "Dismiss"
+ 
+     const v1, -0x9b84
+ 
+@@ -724,7 +724,7 @@
+     .locals 0
+ 
+     .line 120
+-    sget-object p1, Lcom/freebuff/screenagent/ConfirmCard$Decision;->STOP:Lcom/freebuff/screenagent/ConfirmCard$Decision;
++    sget-object p1, Lcom/freebuff/screenagent/ConfirmCard$Decision;->DENY:Lcom/freebuff/screenagent/ConfirmCard$Decision;
+ 
+     invoke-interface {p0, p1}, Lcom/freebuff/screenagent/ConfirmCard$Callback;->onDecision(Lcom/freebuff/screenagent/ConfirmCard$Decision;)V
+ 
