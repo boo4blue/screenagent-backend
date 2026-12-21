@@ -14,7 +14,7 @@
  
      :cond_2
 -    const/16 p2, 0x12c
-+    const/16 p2, 0x258
++    const/16 p2, 0x7d0
  
      invoke-static {p4, p2}, Lcom/freebuff/screenagent/Redactor;->clean(Ljava/lang/String;I)Ljava/lang/String;
  
@@ -22,7 +22,7 @@
      const-string p6, ""
  
      :cond_4
-+    const/16 p2, 0x3e8
++    const/16 p2, 0xfa0
 +
      invoke-static {p6, p2}, Lcom/freebuff/screenagent/Redactor;->clean(Ljava/lang/String;I)Ljava/lang/String;
  

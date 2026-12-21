@@ -110,7 +110,56 @@
      invoke-direct {p0, v0, v1}, Lcom/freebuff/screenagent/OverlayService;->ensureForeground(ZZ)V
  
      .line 462
-@@ -7747,7 +7820,7 @@
+@@ -6825,7 +6898,7 @@
+ .end method
+ 
+ .method synthetic lambda$buildHud$13$com-freebuff-screenagent-OverlayService(Landroid/view/View;)V
+-    .locals 0
++    .locals 1
+ 
+     .line 858
+     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+@@ -6842,7 +6915,9 @@
+ 
+     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+ 
+-    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    const-string v0, "HUD red Stop button"
++
++    invoke-virtual {p1, v0}, Lcom/freebuff/screenagent/AgentRunner;->stopWithSource(Ljava/lang/String;)V
+ 
+     .line 859
+     :cond_0
+@@ -6863,7 +6938,7 @@
+ .end method
+ 
+ .method synthetic lambda$buildMenuCard$11$com-freebuff-screenagent-OverlayService(Landroid/view/View;)V
+-    .locals 0
++    .locals 1
+ 
+     .line 772
+     invoke-direct {p0}, Lcom/freebuff/screenagent/OverlayService;->closeMenuInternal()V
+@@ -6883,7 +6958,9 @@
+ 
+     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+ 
+-    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    const-string v0, "menu Stop button"
++
++    invoke-virtual {p1, v0}, Lcom/freebuff/screenagent/AgentRunner;->stopWithSource(Ljava/lang/String;)V
+ 
+     goto :goto_0
+ 
+@@ -7716,7 +7793,7 @@
+ .end method
+ 
+ .method synthetic lambda$setupCapture$19$com-freebuff-screenagent-OverlayService(Lcom/freebuff/screenagent/ScreenCaptureManager;)V
+-    .locals 1
++    .locals 7
+ 
+     .line 1136
+     iget-boolean v0, p0, Lcom/freebuff/screenagent/OverlayService;->destroyed:Z
+@@ -7747,29 +7824,30 @@
      invoke-direct {p0}, Lcom/freebuff/screenagent/OverlayService;->refreshForeground()V
  
      .line 1141
@@ -119,14 +168,30 @@
  
      invoke-static {p0, p1}, Lcom/freebuff/screenagent/Ui;->toast(Landroid/content/Context;Ljava/lang/String;)V
  
-@@ -7766,10 +7839,14 @@
+-    .line 1142
+-    iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
++    move-object v0, p0
  
-     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+-    if-eqz p1, :cond_1
++    const-string v1, ""
+ 
+-    iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
++    const/4 v2, 0x0
+ 
+-    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->isActive()Z
++    const-string v3, "capture"
+ 
+-    move-result p1
++    const-string v4, "Screen capture stopped by Android. Task keeps running; actions that need a screenshot may fail. Allow screen capture again."
+ 
+-    if-eqz p1, :cond_1
++    const-string v5, "error"
+ 
+-    iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
++    const-string v6, ""
  
 -    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
-+    const-string v0, "Screen capture stopped. Allow screen capture again, then send the task again."
-+
-+    invoke-virtual {p1, v0}, Lcom/freebuff/screenagent/AgentRunner;->stopWithError(Ljava/lang/String;)V
++    invoke-static/range {v0 .. v6}, Lcom/freebuff/screenagent/LocalLog;->add(Landroid/content/Context;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
  
      .line 1143
      :cond_1
@@ -135,7 +200,7 @@
      return-void
  
      .line 1136
-@@ -8425,6 +8502,8 @@
+@@ -8425,6 +8503,8 @@
  
      move-result-object p1
  
@@ -144,7 +209,7 @@
      const-string v1, "/"
  
      invoke-virtual {p1, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-@@ -8435,6 +8514,7 @@
+@@ -8435,6 +8515,7 @@
  
      move-result-object p1
  
@@ -152,7 +217,7 @@
      invoke-virtual {p1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
  
      move-result-object p1
-@@ -8723,6 +8803,8 @@
+@@ -8723,6 +8804,8 @@
      .line 296
      sput-boolean v1, Lcom/freebuff/screenagent/OverlayService;->captureActiveStatic:Z
  
@@ -161,7 +226,18 @@
      .line 297
      iget-object v2, p0, Lcom/freebuff/screenagent/OverlayService;->mainHandler:Landroid/os/Handler;
  
-@@ -9027,6 +9109,18 @@
+@@ -8894,7 +8977,9 @@
+ 
+     iget-object p1, p0, Lcom/freebuff/screenagent/OverlayService;->runner:Lcom/freebuff/screenagent/AgentRunner;
+ 
+-    invoke-virtual {p1}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    const-string p2, "notification Stop button"
++
++    invoke-virtual {p1, p2}, Lcom/freebuff/screenagent/AgentRunner;->stopWithSource(Ljava/lang/String;)V
+ 
+     .line 267
+     :cond_2
+@@ -9027,6 +9112,18 @@
  
  .method public requestConfirmation(Lorg/json/JSONObject;Ljava/util/List;)Lcom/freebuff/screenagent/ConfirmCard$Decision;
      .locals 4

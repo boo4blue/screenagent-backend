@@ -1,0 +1,13 @@
+--- a/smali/com/freebuff/screenagent/OverlayService$1.smali
++++ b/smali/com/freebuff/screenagent/OverlayService$1.smali
+@@ -161,7 +161,9 @@
+ 
+     move-result-object v0
+ 
+-    invoke-virtual {v0}, Lcom/freebuff/screenagent/AgentRunner;->stop()V
++    const-string v1, "chat Stop button"
++
++    invoke-virtual {v0, v1}, Lcom/freebuff/screenagent/AgentRunner;->stopWithSource(Ljava/lang/String;)V
+ 
+     goto :goto_0
+ 
