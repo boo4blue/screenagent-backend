@@ -521,6 +521,11 @@ same app with these changes:
     or blocked by the system.` instead of sending the failed tap back to the
     model, which could start the tap loop again. Pressing Stop during the loop
     still ends it between taps (in 80 ms chunks).
+13. **Check label fix**: the log's check label was inverted. Successful actions
+    now show `Check OK: ...` and failed actions show `Check FAILED: ...` (denied
+    shows `Check DENIED: ...`). The tap-loop stop message now keeps its summary
+    and detail in the right order (`Stopped by user.` / `Stopped during the tap
+    loop.`).
 
 Exact smali diffs are in `apk_patch/`: `Settings.smali.patch` (URL + auto
 approve methods), `AutoApproveListener.smali` (new class),
@@ -546,7 +551,7 @@ Class list: 151 classes (149 original + `AutoApproveListener` +
 * Signer certificate: `CN=Android Debug, OU=Android, O=US, L=US, ST=US, C=US`, SHA-256 `1e08a903aef9c3a721510b64ec764d01d3d094eb954161b62544ea8f187b5953` (the same key as the earlier fixed build, so it installs over that build).
 * Checks run on the rebuilt file: signature + zipalign verified; package/version unchanged; one added permission (`WAKE_LOCK`); new dex classes, methods and strings present (`CopyLogClickListener`, `ChatPanel.copyLog`, `AgentRunner.stopWithError`, `OverlayService.updateWakeLock`, `Log copied`, `Check OK:`, `Check FAILED:`, `Check DENIED:`, `Screen capture stopped. Allow screen capture again`, `ScreenAgent:capture`, `enabled_accessibility_services`, `com.freebuff.screenagent/com.freebuff.screenagent.AgentAccessibilityService`). `AgentRunner.tapAction()` now calls `stopWithError` when a tap in a repeated-tap loop is cancelled.
 * Not verified: the Copy button, the check lines, the new error text, the wake lock, the capture resize and the automatic capture prompt were not run on a real Android device (no device or emulator in the build environment).
-* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `7718cab2f119ad9d5d35d7d82c33438f046bb7ff86fa19178f85b101b229f6e4`.
+* File: `ScreenAgent-fixed.apk`, 103,041 bytes, SHA-256 `9cfd1d10d9a3b163b6b80d203701382c11f8b1d3816cf8fa57e83300fe5d3bda`.
 
 ### Install on the phone
 

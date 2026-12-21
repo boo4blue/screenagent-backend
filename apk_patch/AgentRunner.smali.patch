@@ -87,14 +87,14 @@
 -    move-result-object v5
 -
 -    invoke-static {v0}, Lcom/freebuff/screenagent/AgentRunner;->atLabel(Lcom/freebuff/screenagent/AgentRunner$Target;)Ljava/lang/String;
+-
+-    move-result-object v0
+-
+-    invoke-virtual {v5, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 +    invoke-direct {v1, v2, v4, v0}, Lcom/freebuff/screenagent/AgentRunner;->tapAction(Lorg/json/JSONObject;Lcom/freebuff/screenagent/AgentAccessibilityService;Lcom/freebuff/screenagent/AgentRunner$Target;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
  
      move-result-object v0
  
--    invoke-virtual {v5, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
--
--    move-result-object v0
--
 -    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 -
 -    move-result-object v0
@@ -231,9 +231,9 @@
 +
 +    if-nez v3, :tap_do
 +
-+    const-string v1, "Stopped by user."
++    const-string v1, "Stopped during the tap loop."
 +
-+    const-string v3, "Stopped during the tap loop."
++    const-string v3, "Stopped by user."
 +
 +    invoke-static {v1, v3}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
 +
@@ -365,9 +365,9 @@
 +
 +    if-nez v3, :tap_sleep_chunk
 +
-+    const-string v1, "Stopped by user."
++    const-string v1, "Stopped during the tap loop."
 +
-+    const-string v3, "Stopped during the tap loop."
++    const-string v3, "Stopped by user."
 +
 +    invoke-static {v1, v3}, Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;->fail(Ljava/lang/String;Ljava/lang/String;)Lcom/freebuff/screenagent/AgentRunner$ExecutionOutcome;
 +
