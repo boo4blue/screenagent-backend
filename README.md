@@ -624,3 +624,13 @@ the original `ScreenAgent.apk`.
 - `maxSteps` from the app overrides `SCREENAGENT_MAX_STEPS`.
 
 8. Fixed inverted checks left by the section 12 changes: runs stopping after the first action, Stop buttons ignored during a run, wake lock, accessibility status, capture resize and screen log notes.
+
+## 14. Retry build (`ScreenAgent-fixed.apk`, `ec713336`)
+
+Not yet tested on an Android device.
+
+- APK: `ScreenAgent-fixed.apk`, 107,137 bytes, SHA-256 `ec7133363ccfe389aeea1cf7f2ebcb65f70c345cf5427973e1e18603f0d6d1ff`. Same signer as the earlier builds.
+- `AgentRunner.smali` changes only. The rebuilt `classes.dex` was checked byte-for-byte against the supplied APK (`86d7b729752f7f838112ada8efc81e24de88c82e4ad6992bb12a375bf6c1815e`).
+- `stepWithRetry`: step requests are retried up to 3 times on HTTP 504, HTTP 429, and code `NETWORK`. Waits are 2/4/8 s for 504 and network errors, and 5/10/20 s for 429. Pressing Stop during a wait ends the task. A client read timeout is not retried, to avoid a double-counted step.
+- `scopeOk()`: when the accessibility service is null, it waits up to 5 s before it checks the allowed-app list. If the service stays null, the task ends with a message that names the accessibility service. Stop during the wait calls `finishStopped()`.
+- Retry log line: `Server problem (CODE). Retry N of 3 in S s.`
